@@ -53,3 +53,27 @@ button {
   color: red;
   font-weight: bold;
 }
+
+.dashboard-page {
+    flex-direction: column;
+}
+
+body.dashboard-page {
+    display: block;
+    padding: 40px;
+    box-sizing: border-box;
+}
+
+body.dashboard-page h1 {
+    text-align: center;
+}
+
+body.dashboard-page p {
+    text-align: center;
+    margin: 20px;
+}
+
+body.dashboard-page a {
+    color: #17365d;
+    font-weight: bold;
+}

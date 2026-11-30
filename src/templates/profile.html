@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Update User Profile</title>
+</head>
+
+<body>
+
+    <h1>My Profile</h1>
+
+    {% if message %}
+        <p style="color: green;">{{ message }}</p>
+    {% endif %}
+
+    {% if error %}
+        <p style="color: red;">{{ error }}</p>
+    {% endif %}
+
+    {% if user %}
+
+        <form action="/profile" method="POST">
+
+            <p>
+                <strong>User ID:</strong>
+                {{ user['UserID'] }}
+            </p>
+
+            <p>
+                <label>Full Name:</label><br>
+                <input
+                    type="text"
+                    name="fullname"
+                    value="{{ user['FullName'] }}"
+                    required
+                >
+            </p>
+
+            <p>
+                <label>Phone Number:</label><br>
+                <input
+                    type="text"
+                    name="phone"
+                    value="{{ user['PhoneNum'] }}"
+                    required
+                >
+            </p>
+
+            <p>
+                <label>Street:</label><br>
+                <input
+                    type="text"
+                    name="street"
+                    value="{{ user['Street'] }}"
+                    required
+                >
+            </p>
+
+            <p>
+                <label>ZIP Code:</label><br>
+                <input
+                    type="text"
+                    name="zipcode"
+                    value="{{ user['ZipCode'] }}"
+                    required
+                >
+            </p>
+
+            <hr>
+
+            <h3>Change Password</h3>
+
+            <p>
+                Leave this field empty if you do not want to change your password.
+            </p>
+
+            <p>
+                <label>New Password:</label><br>
+                <input
+                    type="password"
+                    name="new_password"
+                >
+            </p>
+
+            <button type="submit">Save Changes</button>
+
+        </form>
+
+    {% else %}
+
+        <p>User profile not found.</p>
+
+    {% endif %}
+
+    <br>
+
+    <a href="/logout">Logout</a>
+
+</body>
+</html>
+

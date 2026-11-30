@@ -1,0 +1,115 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Search for Rides</title>
+</head>
+<body>
+
+    <h1>Search for Rides</h1>
+
+    <form action="/ride-search" method="GET">
+
+        <label>Keyword:</label>
+        <input
+            type="text"
+            name="keyword"
+            placeholder="Vehicle, driver, or ride category"
+            value="{{ keyword }}"
+        >
+
+        <br><br>
+
+        <label>Minimum Fare:</label>
+        <input
+            type="number"
+            step="0.01"
+            name="min_fare"
+            value="{{ min_fare }}"
+        >
+
+        <br><br>
+
+        <label>Maximum Fare:</label>
+        <input
+            type="number"
+            step="0.01"
+            name="max_fare"
+            value="{{ max_fare }}"
+        >
+
+        <br><br>
+
+        <button type="submit">Search</button>
+
+    </form>
+
+    <hr>
+
+    <h2>Available Rides</h2>
+
+    {% if rides %}
+
+        {% for ride in rides %}
+
+            <div>
+                <h3>Ride #{{ ride['OfferingID'] }}</h3>
+
+                <p>
+                    <strong>Vehicle:</strong>
+                    {{ ride['Year'] }}
+                    {{ ride['Make'] }}
+                    {{ ride['Model'] }}
+                </p>
+
+                <p>
+                    <strong>Driver:</strong>
+                    {{ ride['DriverName'] }}
+                </p>
+
+                <p>
+                    <strong>Ride Category:</strong>
+                    {{ ride['CategoryName'] }}
+                </p>
+
+                <p>
+                    <strong>Fare:</strong>
+                    ${{ ride['FareRate'] }}
+                </p>
+
+                <p>
+                    <strong>Vehicle Capacity:</strong>
+                    {{ ride['VehicleCapacity'] }}
+                </p>
+
+                <p>
+                    <strong>Details:</strong>
+                    {{ ride['OfferingDetails'] }}
+                </p>
+
+                <p>
+                    <strong>Status:</strong>
+                    {{ ride['AvailabilityStatus'] }}
+                </p>
+
+                <p>
+                    <a href="{{ url_for('ride_request', offering_id=ride['OfferingID']) }}">
+                        Request This Ride
+                    </a>
+                </p>
+
+            </div>
+
+            <hr>
+
+        {% endfor %}
+
+    {% else %}
+
+        <p>No available rides found.</p>
+
+    {% endif %}
+
+</body>
+</html>
+

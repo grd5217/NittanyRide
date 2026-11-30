@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Request a Ride</title>
+</head>
+<body>
+
+    <h1>Request a Ride</h1>
+
+    {% if message %}
+        <p>{{ message }}</p>
+    {% endif %}
+
+    {% if error %}
+        <p>{{ error }}</p>
+    {% endif %}
+
+    <h2>Ride Details</h2>
+
+    <p>Vehicle: {{ ride['Make'] }} {{ ride['Model'] }}</p>
+    <p>Fare per Seat: ${{ ride['FareRate'] }}</p>
+    <p>Available Seats: {{ ride['AvailableSeats'] }}</p>
+
+    <hr>
+
+    <h2>Enter Your Ride Information</h2>
+
+    <form method="POST">
+
+        <label>Number of Seats:</label>
+        <input type="number" name="seats" min="1" required>
+
+        <br><br>
+
+        <label>Pickup Location:</label>
+        <input type="text" name="pickup" required>
+
+        <br><br>
+
+        <label>Dropoff Location:</label>
+        <input type="text" name="dropoff" required>
+
+        <br><br>
+
+        <label>Pickup ZIP Code:</label>
+        <input type="text" name="pickup_zip" required>
+
+        <br><br>
+
+        <label>Dropoff ZIP Code:</label>
+        <input type="text" name="dropoff_zip" required>
+
+        <br><br>
+
+        <button type="submit">Submit Ride Request</button>
+
+    </form>
+
+    <br>
+
+    <a href="/ride-search">Back to Ride Search</a>
+
+</body>
+</html>
