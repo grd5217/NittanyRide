@@ -77,3 +77,70 @@ body.dashboard-page a {
     color: #17365d;
     font-weight: bold;
 }
+.offering-list {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 25px;
+    margin-top: 30px;
+}
+
+.offering-card {
+    background: white;
+    border-radius: 12px;
+    padding: 25px;
+    width: 350px;
+    box-sizing: border-box;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
+}
+
+.offering-card h2 {
+    color: #17365d;
+    text-align: center;
+}
+
+.offering-card p {
+    text-align: left;
+    margin: 12px 0;
+}
+
+.offering-card a {
+    color: #17365d;
+    font-weight: bold;
+}
+
+.offering-form {
+    background: white;
+    max-width: 500px;
+    margin: 30px auto;
+    padding: 30px;
+    border-radius: 12px;
+    box-sizing: border-box;
+}
+
+.offering-form input,
+.offering-form select,
+
+.offering-form textarea {
+    width: 100%;
+    padding: 10px;
+    margin-top: 7px;
+    box-sizing: border-box;
+}
+
+.offering-form textarea {
+    resize: vertical;
+}
+
+.offering-form button {
+    width: 100%;
+}
+
+.remove-button {
+    background-color: #a83232;
+}
+
+.status {
+    font-weight: bold;
+    text-transform: capitalize;
+}

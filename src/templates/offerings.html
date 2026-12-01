@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>My Ride Offerings</title>
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body class="dashboard-page">
+
+    <h1>My Ride Offerings</h1>
+
+    <p>
+        <a href="{{ url_for('driver_dashboard') }}">Dashboard</a> |
+        <a href="{{ url_for('create_offering') }}">Publish New Offering</a> |
+        <a href="{{ url_for('logout') }}">Logout</a>
+    </p>
+
+    {% if offerings %}
+
+        <div class="offering-list">
+
+            {% for offering in offerings %}
+
+                <div class="offering-card">
+
+                    <h2>
+                        {{ offering['Make'] }}
+                        {{ offering['Model'] }}
+                        ({{ offering['Year'] }})
+                    </h2>
+
+                    <p>
+                        <strong>Category:</strong>
+                        {{ offering['CategoryName'] }}
+                    </p>
+
+                    <p>
+                        <strong>Fare:</strong>
+                        ${{ "%.2f"|format(offering['FareRate']) }}
+                        per seat
+                    </p>
+
+                    <p>
+                        <strong>Vehicle Capacity:</strong>
+                        {{ offering['VehicleCapacity'] }}
+                    </p>
+
+                    <p>
+                        <strong>Available Seats:</strong>
+                        {{ offering['AvailableSeats'] }}
+                    </p>
+
+                    <p>
+                        <strong>License Plate:</strong>
+                        {{ offering['LicensePlate'] }}
+                    </p>
+
+                    <p>
+                        <strong>Description:</strong>
+                        {{ offering['OfferingDetails'] or 'No description provided.' }}
+                    </p>
+
+                    <p>
+                        <strong>Status:</strong>
+                        <span class="status">
+                            {{ offering['AvailabilityStatus']|replace('_', ' ')|title }}
+                        </span>
+                    </p>
+
+                    <p>
+                        <a href="{{ url_for(
+                            'edit_offering',
+                            offering_id=offering['OfferingID']
+                        ) }}">
+                            Edit Offering
+                        </a>
+                    </p>
+
+                    {% if offering['AvailabilityStatus'] != 'unavailable' %}
+                        <form method="POST"
+                              action="{{ url_for(
+                                  'remove_offering',
+                                  offering_id=offering['OfferingID']
+                              ) }}"
+                              onsubmit="return confirm('Remove this offering from the listings?');">
+
+                            <button type="submit" class="remove-button">
+                                Remove Offering
+                            </button>
+
+                        </form>
+                    {% endif %}
+
+                </div>
+
+            {% endfor %}
+
+        </div>
+
+    {% else %}
+
+        <p>You have not published any ride offerings yet.</p>
+
+    {% endif %}
+
+</body>
+</html>

@@ -370,6 +370,351 @@ def ride_request(offering_id):
         error=error
     )
 
+# Ride Offering
+# Return the driver if their account and driver status are active
+def get_active_driver(userid, conn):
+    return conn.execute("""
+        SELECT Driver.UserID
+        FROM Driver
+        JOIN User ON Driver.UserID = User.UserID
+        WHERE Driver.UserID = ?
+          AND Driver.DriverStatus = 'active'
+          AND User.AccountStatus = 'active'
+    """, [userid]).fetchone()
+
+# Get all offerings owned by this driver, including calculated seats
+def get_driver_offerings(userid, conn):
+    return conn.execute("""
+        SELECT
+            ro.OfferingID,
+            ro.VehicleID,
+            ro.CategoryID,
+            ro.FareRate,
+            ro.OfferingDetails,
+            ro.AvailabilityStatus,
+            ro.DateCreated,
+            ro.LastUpdated,
+            v.Make,
+            v.Model,
+            v.Year,
+            v.LicensePlate,
+            v.VehicleCapacity,
+            c.CategoryName,
+
+            MAX(
+                v.VehicleCapacity - COALESCE((
+                    SELECT SUM(rr.SeatCount)
+                    FROM RideRequest rr
+                    WHERE rr.OfferingID = ro.OfferingID
+                      AND rr.RequestStatus IN ('accepted', 'in_progress')
+                ), 0),
+                0
+            ) AS AvailableSeats
+
+        FROM RideOffering ro
+        JOIN Vehicle v
+            ON ro.VehicleID = v.VehicleID
+        JOIN RideTypeCategory c
+            ON ro.CategoryID = c.CategoryID
+        WHERE v.DriverID = ?
+        ORDER BY ro.DateCreated DESC
+    """, [userid]).fetchall()
+
+
+# Driver's offerings page
+@app.route('/driver/offerings')
+def driver_offerings():
+
+    if 'userid' not in session:
+        return redirect(url_for('home'))
+
+    userid = session['userid']
+    conn = db.get_db_connection()
+
+    if not get_active_driver(userid, conn):
+        conn.close()
+        return redirect(url_for('home'))
+
+    offerings = get_driver_offerings(userid, conn)
+
+    # Automatically update available/fully_booked status
+    # Removed offerings remain unavailable
+    for offering in offerings:
+        if offering['AvailabilityStatus'] != 'unavailable':
+
+            new_status = (
+                'fully_booked'
+                if offering['AvailableSeats'] == 0
+                else 'available'
+            )
+
+            if new_status != offering['AvailabilityStatus']:
+                conn.execute("""
+                    UPDATE RideOffering
+                    SET AvailabilityStatus = ?,
+                        LastUpdated = datetime('now')
+                    WHERE OfferingID = ?
+                """, [new_status, offering['OfferingID']])
+
+    conn.commit()
+
+    # Retrieve the offerings again after updating statuses
+    offerings = get_driver_offerings(userid, conn)
+
+    conn.close()
+
+    return render_template(
+        'offerings.html',
+        offerings=offerings
+    )
+
+
+# Create a new offering
+@app.route('/driver/offerings/create', methods=['GET', 'POST'])
+def create_offering():
+
+    if 'userid' not in session:
+        return redirect(url_for('home'))
+
+    userid = session['userid']
+    conn = db.get_db_connection()
+
+    if not get_active_driver(userid, conn):
+        conn.close()
+        return redirect(url_for('home'))
+
+    # Only show vehicles owned by this driver
+    vehicles = conn.execute("""
+        SELECT VehicleID, Make, Model, Year,
+               LicensePlate, VehicleCapacity
+        FROM Vehicle
+        WHERE DriverID = ?
+        ORDER BY Make, Model
+    """, [userid]).fetchall()
+
+    # Show categories in the hierarchy.
+    # The root category "All" cannot be selected for an offering
+    categories = conn.execute("""
+        SELECT
+            c.CategoryID,
+            CASE
+                WHEN p.CategoryName IS NULL
+                    THEN c.CategoryName
+                ELSE p.CategoryName || ' / ' || c.CategoryName
+            END AS CategoryLabel
+        FROM RideTypeCategory c
+        LEFT JOIN RideTypeCategory p
+            ON c.ParentCategoryID = p.CategoryID
+        WHERE c.CategoryName != 'All'
+        ORDER BY CategoryLabel
+    """).fetchall()
+
+    error = None
+
+    if request.method == 'POST':
+
+        try:
+            vehicle_id = int(request.form.get('vehicle_id', ''))
+            category_id = int(request.form.get('category_id', ''))
+            fare_rate = float(request.form.get('fare_rate', ''))
+            details = request.form.get('details', '').strip()
+
+            if fare_rate <= 0:
+                raise ValueError
+
+        except (ValueError, TypeError):
+            error = "Please enter a valid vehicle, category, and positive fare."
+
+        if error is None:
+
+            # Verify that the selected vehicle belongs to this driver
+            vehicle = conn.execute("""
+                SELECT VehicleID
+                FROM Vehicle
+                WHERE VehicleID = ?
+                  AND DriverID = ?
+            """, [vehicle_id, userid]).fetchone()
+
+            category = conn.execute("""
+                SELECT CategoryID
+                FROM RideTypeCategory
+                WHERE CategoryID = ?
+                  AND CategoryName != 'All'
+            """, [category_id]).fetchone()
+
+            if not vehicle:
+                error = "Please select one of your registered vehicles."
+
+            elif not category:
+                error = "Please select a valid ride category."
+
+            else:
+                conn.execute("""
+                    INSERT INTO RideOffering (
+                        VehicleID,
+                        CategoryID,
+                        FareRate,
+                        OfferingDetails,
+                        AvailabilityStatus,
+                        DateCreated,
+                        LastUpdated
+                    )
+                    VALUES (?, ?, ?, ?, 'available',
+                            datetime('now'), datetime('now'))
+                """, [
+                    vehicle_id,
+                    category_id,
+                    fare_rate,
+                    details
+                ])
+
+                conn.commit()
+                conn.close()
+
+                return redirect(url_for('driver_offerings'))
+
+    conn.close()
+
+    return render_template(
+        'create_offering.html',
+        vehicles=vehicles,
+        categories=categories,
+        error=error
+    )
+
+
+# Edit an existing offering
+@app.route('/driver/offerings/edit/<int:offering_id>',
+           methods=['GET', 'POST'])
+def edit_offering(offering_id):
+
+    if 'userid' not in session:
+        return redirect(url_for('home'))
+
+    userid = session['userid']
+    conn = db.get_db_connection()
+
+    if not get_active_driver(userid, conn):
+        conn.close()
+        return redirect(url_for('home'))
+
+    # The ownership check prevents drivers from editing other drivers' listings
+    offering = conn.execute("""
+        SELECT
+            ro.*,
+            v.Make,
+            v.Model,
+            v.Year,
+            v.LicensePlate,
+            v.VehicleCapacity,
+
+            MAX(
+                v.VehicleCapacity - COALESCE((
+                    SELECT SUM(rr.SeatCount)
+                    FROM RideRequest rr
+                    WHERE rr.OfferingID = ro.OfferingID
+                      AND rr.RequestStatus IN ('accepted', 'in_progress')
+                ), 0),
+                0
+            ) AS AvailableSeats
+
+        FROM RideOffering ro
+        JOIN Vehicle v
+            ON ro.VehicleID = v.VehicleID
+        WHERE ro.OfferingID = ?
+          AND v.DriverID = ?
+    """, [offering_id, userid]).fetchone()
+
+    if not offering:
+        conn.close()
+        return "Offering not found.", 404
+
+    error = None
+
+    if request.method == 'POST':
+
+        try:
+            fare_rate = float(request.form.get('fare_rate', ''))
+            details = request.form.get('details', '').strip()
+            requested_status = request.form.get('availability_status', '')
+
+            if fare_rate <= 0:
+                raise ValueError
+
+            if requested_status not in ('available', 'unavailable'):
+                raise ValueError
+
+        except (ValueError, TypeError):
+            error = "Please enter a valid fare and availability status."
+
+        if error is None:
+
+            # Do not allow an offering with zero seats to become available
+            if (
+                requested_status == 'available'
+                and offering['AvailableSeats'] <= 0
+            ):
+                requested_status = 'fully_booked'
+
+            conn.execute("""
+                UPDATE RideOffering
+                SET FareRate = ?,
+                    OfferingDetails = ?,
+                    AvailabilityStatus = ?,
+                    LastUpdated = datetime('now')
+                WHERE OfferingID = ?
+            """, [
+                fare_rate,
+                details,
+                requested_status,
+                offering_id
+            ])
+
+            conn.commit()
+            conn.close()
+
+            return redirect(url_for('driver_offerings'))
+
+    conn.close()
+
+    return render_template(
+        'edit_offering.html',
+        offering=offering,
+        error=error
+    )
+
+
+# Remove an offering without deleting its database record
+@app.route('/driver/offerings/remove/<int:offering_id>',
+           methods=['POST'])
+def remove_offering(offering_id):
+
+    if 'userid' not in session:
+        return redirect(url_for('home'))
+
+    userid = session['userid']
+    conn = db.get_db_connection()
+
+    if not get_active_driver(userid, conn):
+        conn.close()
+        return redirect(url_for('home'))
+
+    conn.execute("""
+        UPDATE RideOffering
+        SET AvailabilityStatus = 'unavailable',
+            LastUpdated = datetime('now')
+        WHERE OfferingID = ?
+          AND VehicleID IN (
+              SELECT VehicleID
+              FROM Vehicle
+              WHERE DriverID = ?
+          )
+    """, [offering_id, userid])
+
+    conn.commit()
+    conn.close()
+
+    return redirect(url_for('driver_offerings'))
 
 # Logout
 @app.route('/logout')
