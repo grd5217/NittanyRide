@@ -1,8 +1,7 @@
 
 from flask import Flask, render_template, request, redirect, url_for, session
 from werkzeug.security import generate_password_hash, check_password_hash
-
-from database import db
+from database import db 
 
 app = Flask(__name__)
 app.secret_key = 'nittanyride_secret_key'
@@ -91,6 +90,11 @@ def home():
         conn.close()
 
     return render_template('login.html', error=error)
+
+#signup screen
+@app.route('/signup', methods= ['GET', 'POST'])
+def signup_screen():
+    return render_template('signup.html')
 
 
 # Rider dashboard

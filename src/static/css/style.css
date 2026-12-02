@@ -15,6 +15,13 @@ body {
   width: 350px;
 }
 
+.signup-container {
+  background: white;
+  padding: 40px;
+  border-radius: 12px;
+  width: 350px;
+}
+
 h1 {
   color: #17365d;
   text-align: center;
