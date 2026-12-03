@@ -2,6 +2,7 @@
 from flask import Flask, render_template, request, redirect, url_for, session
 from werkzeug.security import generate_password_hash, check_password_hash
 from database import db 
+from datetime import date
 
 app = Flask(__name__)
 app.secret_key = 'nittanyride_secret_key'
@@ -43,7 +44,9 @@ def is_user_in_table(userid, table, conn):
 # Login screen
 @app.route('/', methods=['GET', 'POST'])
 def home():
+    #initialize error val
     error = None
+
 
     if request.method == 'POST':
         email = request.form['email']
@@ -61,7 +64,7 @@ def home():
         if user and verify_password(email, password, conn):
 
             if user['AccountStatus'] != 'active':
-                error = "Account deactivated"
+                error = "Account deactivated.  If you are a new user, please wait for staff to approve you."
 
             else:
                 print("accepted login")
@@ -94,7 +97,102 @@ def home():
 #signup screen
 @app.route('/signup', methods= ['GET', 'POST'])
 def signup_screen():
-    return render_template('signup.html')
+    error_list = []
+    error = ""
+    if request.method == 'POST':  #send data to server
+        #strip inputs
+        email = request.form['email'].strip()   #html already requires email format
+        password = request.form['password'].strip()     #not putting restrictions on passwords
+        fullName = request.form['fullName'].strip().split()  #remove extra spaces on ends, return list of first and last name
+        phoneNum = request.form['phoneNum'].strip().replace('-', '')    #remove dashes, if present
+        street = request.form['street'].strip()
+        zipCode = request.form['zipCode'].strip()
+
+        # validate inputs 
+        # No password, email, or street constraints.  
+
+
+
+        # CHECK EMAIL FORMATTING
+
+
+
+        if fullName:
+            for i in fullName:  # name cannot contain numbers
+                if not i.isalpha():
+                    error_list.append('Full Name')
+                    break
+        else: 
+            error_list.append('Full Name')
+
+        # phone number cannot contain letters, must be 10 digits
+        if not phoneNum.isdigit() or len(phoneNum) != 10: 
+            error_list.append('Phone Number')
+
+        #zipcode cannot contain letters, must be 5 digits 
+        if not zipCode.isdigit() or len(zipCode) != 5:
+            error_list.append('Zip Code')
+
+        #format error
+        if len(error_list) > 0:
+            error = 'Invalid input for: ' + ', '.join(error_list)   
+
+        if error == '':
+            #create db connection
+            conn = db.get_db_connection()
+            cur = conn.cursor()
+
+            #check if new userID is already in system
+            user_search = cur.execute('''
+                select * 
+                from User
+                where UserID = ?
+            ''', [email]).fetchone()
+
+            #if user_search is true, user already exists, display error
+            if user_search:
+                error = "Account already exists for " + email
+
+            #check if entered zipcode is in service area
+            zip_search = cur.execute('''
+            select ZipCode 
+            from ZipCode
+            where ZipCode = ?
+            ''', [zipCode]).fetchone()
+
+            #if zipcode not in service area, display error
+            if not zip_search:
+                error = "NittanyRide not servicing " + zipCode + "."
+
+            #close db connection.  no commit needed, nothing changed, only searched
+            conn.close()
+
+        #add user to db as DEACTIVATED user
+        if error == '':
+            
+            #create db connection
+            conn = db.get_db_connection()
+            cur = conn.cursor()
+
+            #hash password
+            hashed_pass = generate_password_hash(password)
+
+            #fix verified values
+            reg_date = date.today()
+            temp = " ".join(fullName)
+            fullName = temp
+
+            #insert into db
+            cur.execute('''
+                insert into User (UserID, Password, FullName, PhoneNum, Street, ZipCode, RegistrationDate, AccountStatus)
+                values (?, ?, ?, ?, ?, ?, ?, ?)
+            ''', [email, hashed_pass, fullName, phoneNum, street, zipCode, reg_date, 'deactivated'])
+
+            conn.commit()
+            conn.close()
+            return redirect(url_for('home'))
+    
+    return render_template('signup.html', error=error)
 
 
 # Rider dashboard

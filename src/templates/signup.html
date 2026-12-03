@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <title>NittanyRide Login</title>
+    <title>NittanyRide Sign Up</title>
     <link
       rel="stylesheet"
       href="{{ url_for('static', filename='css/style.css') }}"
@@ -12,13 +12,11 @@
   <body>
     <div class="signup-container">
       <h1 class="he">Sign Up</h1>
-      <form>
-
+      <form action="/signup" method="POST">
         {% if error%}
         <p class="login-error">{{error}}</p>
         {% endif %}
 
-      
         <label>Email</label>
         <input type="email" name="email" required />
         <label>Password</label>
@@ -32,7 +30,7 @@
         <label>Zip Code</label>
         <input type="text" name="zipCode" required />
 
-        <button class="button">Submit</button>
+        <button type="submit" class="button">Submit</button>
       </form>
     </div>
   </body>
