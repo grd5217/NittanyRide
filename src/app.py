@@ -219,6 +219,19 @@ def support_dashboard():
     return render_template('support_dashboard.html')
 
 
+# safety alert staff dashboard
+@app.route('/safety-alert-staff')
+def safety_alert_staff():
+    return render_template('safety_alert_staff.html')
+
+
+# safety alert report screen
+@app.route('/safety-alert-report')
+def safety_alert_report():
+    return render_template('safety_alert_report.html')
+
+
+
 # Ride Search
 @app.route('/ride-search')
 def ride_search():
