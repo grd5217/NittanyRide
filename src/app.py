@@ -104,18 +104,25 @@ def signup_screen():
         email = request.form['email'].strip()   #html already requires email format
         password = request.form['password'].strip()     #not putting restrictions on passwords
         fullName = request.form['fullName'].strip().split()  #remove extra spaces on ends, return list of first and last name
-        phoneNum = request.form['phoneNum'].strip().replace('-', '')    #remove dashes, if present
+        
+        phoneNum = request.form['phoneNum'].strip()
+        for i in ['-', '(', ')']:
+            phoneNum = phoneNum.replace(i, '')
+
         street = request.form['street'].strip()
         zipCode = request.form['zipCode'].strip()
 
         # validate inputs 
-        # No password, email, or street constraints.  
-
-
-
-        # CHECK EMAIL FORMATTING
-
-
+        # No password or street constraints.  
+        # check email formatting
+        if not (
+            email.count("@") == 1
+            and "." in email.split("@")[1]
+            and len(email.split("@")[0]) > 0
+            and len(email.split("@")[1]) > 0
+            and " " not in email
+        ):
+          error_list.append('Email')  
 
         if fullName:
             for i in fullName:  # name cannot contain numbers
@@ -169,7 +176,6 @@ def signup_screen():
 
         #add user to db as DEACTIVATED user
         if error == '':
-            
             #create db connection
             conn = db.get_db_connection()
             cur = conn.cursor()
@@ -182,7 +188,7 @@ def signup_screen():
             temp = " ".join(fullName)
             fullName = temp
 
-            #insert into db
+            #insert into db 
             cur.execute('''
                 insert into User (UserID, Password, FullName, PhoneNum, Street, ZipCode, RegistrationDate, AccountStatus)
                 values (?, ?, ?, ?, ?, ?, ?, ?)
