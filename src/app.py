@@ -404,19 +404,29 @@ def ride_request(offering_id):
 
     # Get ride and driver information
     ride = cur.execute('''
-        SELECT RideOffering.OfferingID,
-               RideOffering.FareRate,
-               RideOffering.AvailableSeats,
-               RideOffering.AvailabilityStatus,
-               Vehicle.Make,
-               Vehicle.Model,
-               Driver.UserID AS DriverID
-        FROM RideOffering
-        JOIN Vehicle
-            ON RideOffering.VehicleID = Vehicle.VehicleID
-        JOIN Driver
-            ON Vehicle.DriverID = Driver.UserID
-        WHERE RideOffering.OfferingID = ?
+        SELECT
+            ro.OfferingID,
+            ro.FareRate,
+            ro.CategoryID,
+            ro.OfferingDetails,
+            v.Make,
+            v.Model,
+            v.VehicleCapacity,
+            d.UserID AS DriverID,
+
+            v.VehicleCapacity - COALESCE((
+                SELECT SUM(rr.SeatCount)
+                FROM RideRequest rr
+                WHERE rr.OfferingID = ro.OfferingID
+                AND rr.RequestStatus IN ('pending', 'accepted', 'in_progress')
+            ), 0) AS AvailableSeats
+
+        FROM RideOffering ro
+        JOIN Vehicle v
+            ON ro.VehicleID = v.VehicleID
+        JOIN Driver d
+            ON v.DriverID = d.UserID
+        WHERE ro.OfferingID = ?
     ''', [offering_id]).fetchone()
 
     if ride is None:
@@ -836,6 +846,340 @@ def remove_offering(offering_id):
     conn.close()
 
     return redirect(url_for('driver_offerings'))
+
+def get_root_categories():
+    conn = db.get_db_connection()
+
+    categories = conn.execute("""
+        SELECT CategoryID, CategoryName
+        FROM RideTypeCategory
+        WHERE ParentCategoryID IS NULL
+        ORDER BY CategoryName
+    """).fetchall()
+
+    conn.close()
+
+    return categories
+
+def get_subcategories(parent_category_id):
+    conn = db.get_db_connection()
+
+    categories = conn.execute("""
+        SELECT CategoryID, CategoryName
+        FROM RideTypeCategory
+        WHERE ParentCategoryID = ?
+        ORDER BY CategoryName
+    """, (parent_category_id,)).fetchall()
+
+    conn.close()
+
+    return categories
+
+
+def get_category(category_id):
+    conn = db.get_db_connection()
+
+    category = conn.execute("""
+        SELECT CategoryID, CategoryName, ParentCategoryID
+        FROM RideTypeCategory
+        WHERE CategoryID = ?
+    """, (category_id,)).fetchone()
+
+    conn.close()
+
+    return category
+
+
+def get_offerings_by_category(category_id):
+    conn = db.get_db_connection()
+
+    offerings = conn.execute("""
+        SELECT
+            ro.OfferingID,
+            ro.FareRate,
+            ro.OfferingDetails,
+            ro.AvailabilityStatus,
+            d.UserID AS DriverID,
+            u.FullName AS DriverName,
+            v.Make,
+            v.Model,
+            v.Year,
+            rtc.CategoryName
+
+        FROM RideOffering ro
+
+        JOIN Vehicle v
+            ON ro.VehicleID = v.VehicleID
+
+        JOIN Driver d
+            ON v.DriverID = d.UserID
+
+        JOIN User u
+            ON d.UserID = u.UserID
+
+        JOIN RideTypeCategory rtc
+        ON ro.CategoryID = rtc.CategoryID
+
+        WHERE ro.CategoryID = ?
+          AND ro.AvailabilityStatus = 'available'
+          AND d.DriverStatus = 'active'
+
+        ORDER BY ro.FareRate ASC
+    """, (category_id,)).fetchall()
+
+    conn.close()
+
+    return offerings
+
+@app.route('/ride-categories')
+def ride_categories():
+
+    if 'userid' not in session:
+        return redirect(url_for('home'))
+
+    categories = get_root_categories()
+
+    return render_template(
+        'ride_categories.html',
+        categories=categories
+    )
+
+@app.route('/ride-categories/<int:category_id>')
+def view_category(category_id):
+
+    if 'userid' not in session:
+        return redirect(url_for('home'))
+
+    category = get_category(category_id)
+
+    if category is None:
+        return "Category not found", 404
+
+    subcategories = get_subcategories(category_id)
+
+    offerings = get_offerings_by_category(category_id)
+
+    return render_template(
+        'ride_categories.html',
+        categories=subcategories,
+        category=category,
+        offerings=offerings
+    )
+
+
+def has_reviewed_ride(request_id):
+    """Check whether a ride already has a review."""
+    conn = db.get_db_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("""
+        SELECT ReviewID
+        FROM Review
+        WHERE RequestID = ?
+    """, (request_id,))
+
+    review = cursor.fetchone()
+    conn.close()
+
+    return review is not None
+
+
+def add_review(request_id, rating, comment):
+    """Submit a review for a completed ride."""
+    conn = db.get_db_connection()
+    cursor = conn.cursor()
+
+    try:
+        cursor.execute("""
+            INSERT INTO Review (
+                RequestID,
+                Rating,
+                ReviewComment,
+                ReviewDate
+            )
+            SELECT
+                RequestID,
+                ?,
+                ?,
+                datetime('now')
+            FROM RideRequest
+            WHERE RequestID = ?
+              AND RequestStatus = 'completed'
+        """, (rating, comment, request_id))
+
+        if cursor.rowcount == 0:
+            conn.rollback()
+            return False
+
+        conn.commit()
+        return True
+
+    except Exception:
+        conn.rollback()
+        return False
+
+    finally:
+        conn.close()
+
+
+def get_driver_reviews(driver_id):
+    """Retrieve all reviews associated with a driver."""
+    conn = db.get_db_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("""
+        SELECT
+            Review.ReviewID,
+            Review.Rating,
+            Review.ReviewComment,
+            Review.ReviewDate,
+            User.FullName AS RiderName,
+            RideRequest.RequestID
+        FROM Review
+        JOIN RideRequest
+            ON Review.RequestID = RideRequest.RequestID
+        JOIN RideOffering
+            ON RideRequest.OfferingID = RideOffering.OfferingID
+        JOIN Vehicle
+            ON RideOffering.VehicleID = Vehicle.VehicleID
+        JOIN User
+            ON RideRequest.RiderID = User.UserID
+        WHERE Vehicle.DriverID = ?
+        ORDER BY Review.ReviewDate DESC
+    """, (driver_id,))
+
+    reviews = cursor.fetchall()
+    conn.close()
+
+    return reviews
+
+
+def get_driver_average_rating(driver_id):
+    """Calculate a driver's average rating."""
+    conn = db.get_db_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("""
+        SELECT
+            ROUND(AVG(Review.Rating), 2) AS AverageRating,
+            COUNT(Review.ReviewID) AS TotalReviews
+        FROM Review
+        JOIN RideRequest
+            ON Review.RequestID = RideRequest.RequestID
+        JOIN RideOffering
+            ON RideRequest.OfferingID = RideOffering.OfferingID
+        JOIN Vehicle
+            ON RideOffering.VehicleID = Vehicle.VehicleID
+        WHERE Vehicle.DriverID = ?
+    """, (driver_id,))
+
+    result = cursor.fetchone()
+    conn.close()
+
+    return result
+
+
+def get_unreviewed_completed_rides(rider_id):
+    """Get completed rides that the rider has not reviewed."""
+    conn = db.get_db_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("""
+        SELECT
+            RideRequest.RequestID,
+            RideRequest.CompletionTime,
+            RideRequest.PickupLocation,
+            RideRequest.DropoffLocation,
+            User.FullName AS DriverName,
+            RideOffering.OfferingID
+        FROM RideRequest
+        JOIN RideOffering
+            ON RideRequest.OfferingID = RideOffering.OfferingID
+        JOIN Vehicle
+            ON RideOffering.VehicleID = Vehicle.VehicleID
+        JOIN Driver
+            ON Vehicle.DriverID = Driver.UserID
+        JOIN User
+            ON Driver.UserID = User.UserID
+        LEFT JOIN Review
+            ON RideRequest.RequestID = Review.RequestID
+        WHERE RideRequest.RiderID = ?
+          AND RideRequest.RequestStatus = 'completed'
+          AND Review.ReviewID IS NULL
+        ORDER BY RideRequest.CompletionTime DESC
+    """, (rider_id,))
+
+    rides = cursor.fetchall()
+    conn.close()
+
+    return rides
+
+@app.route('/rider/reviews')
+def rider_reviews():
+    if 'userid' not in session:
+        return redirect(url_for('home'))
+
+    rides = get_unreviewed_completed_rides(session['userid'])
+
+    return render_template(
+        'rider_reviews.html',
+        rides=rides
+    )
+
+
+@app.route('/rider/reviews/submit/<int:request_id>', methods=['POST'])
+def submit_review(request_id):
+    if 'userid' not in session:
+        return redirect(url_for('home'))
+
+    rating = request.form.get('rating', type=int)
+    comment = request.form.get('comment', '').strip()
+
+    if rating is None or not 1 <= rating <= 5:
+        return "Rating must be between 1 and 5.", 400
+
+    conn = db.get_db_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("""
+        SELECT RequestID
+        FROM RideRequest
+        WHERE RequestID = ?
+          AND RiderID = ?
+          AND RequestStatus = 'completed'
+    """, (request_id, session['userid']))
+
+    ride = cursor.fetchone()
+    conn.close()
+
+    if ride is None:
+        return "You cannot review this ride.", 403
+
+    success = add_review(request_id, rating, comment)
+
+    if not success:
+        return "Unable to submit review. You may have already reviewed this ride.", 400
+
+    return redirect(url_for('rider_reviews'))
+
+
+@app.route('/driver/reviews')
+def driver_reviews():
+    if 'userid' not in session:
+        return redirect(url_for('home'))
+
+    driver_id = session['userid']
+
+    reviews = get_driver_reviews(driver_id)
+    average = get_driver_average_rating(driver_id)
+
+    return render_template(
+        'driver_reviews.html',
+        reviews=reviews,
+        average=average[0],
+        total_reviews=average[1]
+    )
+
 
 # Logout
 @app.route('/logout')

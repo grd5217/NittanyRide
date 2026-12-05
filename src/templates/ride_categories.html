@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Ride Categories - NittanyRide</title>
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+    <h1>Ride-Type Categories</h1>
+
+    <a href="{{ url_for('ride_categories') }}">
+        All Categories
+    </a>
+
+    {% if category %}
+        <h2>{{ category['CategoryName'] }}</h2>
+    {% endif %}
+
+    <h3>Subcategories</h3>
+
+    {% if categories %}
+
+        <ul>
+            {% for cat in categories %}
+
+                <li>
+                    <a href="{{ url_for(
+                        'view_category',
+                        category_id=cat['CategoryID']
+                    ) }}">
+                        {{ cat['CategoryName'] }}
+                    </a>
+                </li>
+
+            {% endfor %}
+        </ul>
+
+    {% else %}
+        <p>No subcategories available.</p>
+    {% endif %}
+
+
+    {% if offerings %}
+
+        <h3>Available Ride Offerings</h3>
+
+        {% for offering in offerings %}
+
+            <div class="offering-card">
+
+                <h4>
+                    {{ offering['Year'] }}
+                    {{ offering['Make'] }}
+                    {{ offering['Model'] }}
+                </h4>
+
+                <p>
+                    Driver: {{ offering['DriverName'] }}
+                </p>
+
+                <p>
+                    Category: {{ offering['CategoryName'] }}
+                </p>
+
+                <p>
+                    Fare Rate: ${{ offering['FareRate'] }}
+                </p>
+
+                <p>
+                    {{ offering['OfferingDetails'] }}
+                </p>
+
+                <a href="{{ url_for(
+                    'ride_request',
+                    offering_id=offering['OfferingID']
+                ) }}">
+                    Request This Ride
+                </a>
+
+            </div>
+
+        {% endfor %}
+
+    {% endif %}
+
+</body>
+</html>

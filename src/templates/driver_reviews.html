@@ -1,0 +1,46 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Driver Reviews</title>
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<h1>My Driver Reviews</h1>
+
+<a href="{{ url_for('driver_dashboard') }}">Back to Dashboard</a>
+
+<div class="rating-summary">
+    <h2>Average Rating</h2>
+
+    {% if average is not none %}
+        <h1>{{ average }} / 5</h1>
+    {% else %}
+        <h1>No ratings yet</h1>
+    {% endif %}
+
+    <p>{{ total_reviews }} total reviews</p>
+</div>
+
+<h2>Customer Feedback</h2>
+
+{% if reviews %}
+    {% for review in reviews %}
+        <div class="review-card">
+            <h3>{{ review['RiderName'] }}</h3>
+
+            <p>Rating: {{ review['Rating'] }} / 5</p>
+
+            <p>{{ review['ReviewComment'] or 'No written comment.' }}</p>
+
+            <small>{{ review['ReviewDate'] }}</small>
+        </div>
+    {% endfor %}
+{% else %}
+    <p>You have not received any reviews yet.</p>
+{% endif %}
+
+</body>
+</html>
