@@ -1,19 +1,46 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
+<head>
+    <meta charset="UTF-8">
     <title>Rider Dashboard</title>
     <link
-      rel="stylesheet"
-      href="{{ url_for('static', filename='css/style.css') }}"
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/style.css') }}"
     />
-  </head>
+</head>
 
-  <body class="dashboard-page">
+<body class="dashboard-page">
+
     <h1>Rider Dashboard</h1>
 
     <p>
-      <a href="{{ url_for('safety_alert_report') }}">Report Safety Alert</a>
+        <a href="{{ url_for('update_profile') }}">
+            My Profile / Update Profile
+        </a>
     </p>
-  </body>
+
+    <p>
+        <a href="{{ url_for('ride_search') }}">
+            Search for Rides
+        </a>
+    </p>
+
+    <p>
+        <a href="{{ url_for('safety_alert_report') }}">
+            Report Safety Alert
+        </a>
+    </p>
+
+    <p>
+        <a href="{{ url_for('logout') }}">
+            Logout
+        </a>
+    </p>
+    <p>
+      <a href="{{ url_for('rider_reviews')}}">
+          Review Completed Rides
+      </a>
+    </p>
+
+</body>
 </html>
