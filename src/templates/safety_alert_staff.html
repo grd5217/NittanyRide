@@ -9,10 +9,47 @@
     />
   </head>
 
-  <body>
-    <div class="login-container">
-      <h1>Safety Alert Staff Dashboard</h1>
-      <p>Placeholder text</p>
+  <body class="dashboard-page">
+    <h1>Safety Alert Staff Dashboard</h1>
+    <p>Preview and manage submitted Safety Alerts.</p>
+    <div class="offering-list">
+      {% for alert in alerts %}
+      <div class="offering-card">
+        <h2>Alert #{{ alert.AlertID}}</h2>
+
+        <p><strong>Ride ID:</strong> {{alert.RequestID}}</p>
+        <p><strong>Reported By:</strong> {{alert.ReportedByUserID}}</p>
+        <p><strong>Alert Type:</strong> {{alert.AlertType}}</p>
+        <p><strong>Description:</strong> {{alert.AlertDescription}}</p>
+        <p><strong>Severity:</strong> {{alert.SeverityLevel}}</p>
+        <p><strong>Date:</strong> {{alert.AlertDateTime}}</p>
+        <p><strong>Status:</strong> {{alert.AlertStatus}}</p>
+
+        <form method="POST" action="{{url_for('review_safety_alert', alert_id=alert.AlertID)}}">
+          <label for="status-{{alert.AlertID}}">Update Status:</label>
+          <select name="status" id="status-{{alert.AlertID}}" required>
+            <option value="investigating">Investigating</option>
+            <option value="open">Open</option>
+            <option value="resolved">Resolved</option>
+          </select>
+
+          <label for="response-{{alert.AlertID}}">Staff Response:</label>
+          <textarea
+            name="response"
+            id="response-{{alert.AlertID}}"
+            rows="4"
+            placeholder="Enter your response..."
+            required></textarea>
+
+            <button type="submit">Submit Review</button>
+        </form>
+
+      </div>
+      {% else %}
+      <p>No Safety Alerts have been submitted.</p>
+      {% endfor %}
     </div>
+
+    <button type="button" onclick="window.history.back()">Back</button>
   </body>
 </html>

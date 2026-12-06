@@ -222,8 +222,88 @@ def support_dashboard():
 # safety alert staff dashboard
 @app.route('/safety-alert-staff')
 def safety_alert_staff():
-    return render_template('safety_alert_staff.html')
+    #check if user is logged in
+    if 'userid' not in session:
+        return redirect(url_for('home'))
 
+    userid = session['userid']
+
+    conn = db.get_db_connection()
+    cur = conn.cursor()
+
+    #check if user is staff
+    staff = cur.execute('''
+        select UserID 
+        from SupportStaff
+        where UserID = ?
+    ''', [userid]).fetchone()
+
+    if not staff:
+        conn.close()
+        return redirect(url_for('home'))
+
+    alerts = cur.execute("""
+        select * 
+        from SafetyAlert
+        order by 
+            case 
+                when AlertStatus = 'open' then 1
+                when AlertStatus = 'investigating' then 2
+                when AlertStatus = 'closed' then 3
+                else 4
+            end,
+            AlertDateTime desc
+    """).fetchall()
+
+    conn.close()
+    return render_template('safety_alert_staff.html', alerts=alerts)
+
+
+#review safety alert
+@app.route('/review-safety-alert/<int:alert_id>', methods=["POST"])
+def review_safety_alert(alert_id):
+    #check if user is logged in
+    if 'userid' not in session:
+        return redirect(url_for('home'))
+
+    userid = session['userid']
+
+    conn = db.get_db_connection()
+    cur = conn.cursor()
+
+    #check if user is staff
+    staff = cur.execute('''
+        select UserID 
+        from SupportStaff
+        where UserID = ?
+    ''', [userid]).fetchone()
+
+    if not staff:
+        conn.close()
+        return redirect(url_for('home'))
+
+    #retrieve review info
+    status = request.form.get('status', "").strip()
+    response = request.form.get('response', '').strip()
+
+    if status not in ['investigating', 'open', 'resolved'] or not response:
+        conn.close()
+        return redirect(url_for('safety_alert_staff'))
+
+    #update safety alert
+    cur.execute("""
+        update SafetyAlert
+        set AlertStatus = ?, 
+            ReviewedBy = ?, 
+            ResponseDescription = ?,
+            ResponseDateTime = datetime('now')
+        where AlertID = ?
+    """, [status, userid, response, alert_id])
+
+    conn.commit()
+    conn.close()
+
+    return redirect(url_for('safety_alert_staff'))
 
 # safety alert report screen
 @app.route('/safety-alert-report', methods=['GET', 'POST'])
