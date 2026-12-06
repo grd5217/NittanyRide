@@ -10,9 +10,61 @@
   </head>
 
   <body>
-    <div class="login-container">
-      <h1>Safety Alert Report Dashboard</h1>
-      <p>Placeholder text</p>
+    <div class="offering-form">
+      <h1>Report a Safety Alert</h1>
+
+      {% if error %}
+      <p class="login-error">{{error}}</p>
+      {% endif %}
+
+      {% if message %}
+      <p>{{message}}</p>
+      {% endif %}
+      
+      <form method="POST">
+        <label for="requestID">Select Ride:</label>
+        <select name="requestID" id="requestID" required>
+          <option value="">Select a ride</option>
+
+          {% for ride in rides %}
+          <option value="{{ ride.RequestID }}">
+            Ride #{{ ride.RequestID }} -
+            {{ ride.PickupLocation }} to {{ ride.DropoffLocation }}
+          </option>
+          {% endfor %}
+        </select>
+
+        <label for="alertType">Alert Type</label>
+        <select name="alertType" id="alertType" required>
+          <option value="">Select alert type</option>
+          <option value="emergency">Emergency</option>
+          <option value="accident">Accident</option>
+          <option value="harassment">Harassment</option>
+          <option value="suspicious_activity">Suspicious Activity</option>
+          <option value="other">Other</option>
+        </select>
+
+
+        <label for="severity_level">Severity Level:</label>
+        <select name="severity_level" id="severity_level" required>
+          <option value="">Select Severity</option>
+          <option value="low">Low</option>
+          <option value="medium">Medium</option>
+          <option value="high">High</option>
+          <option value="critical">Critical</option>
+        </select>
+
+        <label for="description">Description</label>
+        <textarea
+          name="description"
+          id="description"
+          placeholder="Describe the issue..."
+          rows="5"
+          required></textarea>
+
+          <button type="submit">Submit Safety Alert</button>
+          <button type="button" onclick="window.history.back()">Back</button>
+      </form>
     </div>
   </body>
 </html>

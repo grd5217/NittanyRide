@@ -226,9 +226,64 @@ def safety_alert_staff():
 
 
 # safety alert report screen
-@app.route('/safety-alert-report')
+@app.route('/safety-alert-report', methods=['GET', 'POST'])
 def safety_alert_report():
-    return render_template('safety_alert_report.html')
+    #check if user is logged in
+    if 'userid' not in session:
+        return redirect(url_for('home'))
+
+    userid = session['userid']
+
+    conn = db.get_db_connection()
+    cur = conn.cursor()
+
+    error = None
+    message = None
+
+    #retrieve only rides belonging to current user
+    rides = cur.execute("""
+        select RequestID, PickupLocation, DropoffLocation
+        from RideRequest
+        where RiderID = ?
+        order by RequestDateTime desc
+    """, [userid]).fetchall()
+
+    if request.method == 'POST':
+        request_id = request.form.get('requestID', type=int)
+        alert_type = request.form.get('alertType', "").strip()
+        description = request.form.get('description', '').strip()
+        severity_level = request.form.get('severity_level', '').strip()
+
+        if not request_id or not alert_type or not description or not severity_level:
+            error = "Please complete all fields."
+
+        else:
+            #verify that selected ride belongs to this user
+            ride = cur.execute("""
+                select RequestID
+                from RideRequest
+                where RequestID = ?
+                and RiderID = ?
+            """, [request_id, userid]).fetchone()
+
+            if not ride:
+                error = 'Invalid ride selection'
+            else:
+                #insert safety alert
+                cur.execute("""
+                    insert into SafetyAlert (RequestID, ReportedByUserID, AlertType, AlertDescription, AlertDateTime, SeverityLevel, AlertStatus)
+                    values (?, ?, ?, ?, datetime('now'), ?, ?)
+                """, [request_id, userid, alert_type, description, severity_level, 'open'])
+
+                conn.commit()
+                message = 'Safety Alert submitted successfully.'
+
+    conn.close()
+    return render_template(
+        'safety_alert_report.html',
+        rides=rides, 
+        error=error, 
+        message=message)
 
 
 

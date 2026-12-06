@@ -151,3 +151,16 @@ body.dashboard-page a {
     font-weight: bold;
     text-transform: capitalize;
 }
+
+.offering-form input,
+.offering-form select, 
+.offering-form textarea {
+    width: 100%;
+    padding: 10px;
+    margin-top: 7px;
+    box-sizing: border-box;
+}
+
+.offering-form textarea {
+    resize: vertical;
+}
