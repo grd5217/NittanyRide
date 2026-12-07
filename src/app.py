@@ -210,7 +210,22 @@ def rider_dashboard():
 # Driver dashboard
 @app.route('/driver')
 def driver_dashboard():
-    return render_template('driver_dashboard.html')
+    conn = db.get_db_connection()
+
+    driver = conn.execute('''
+        SELECT AccountBalance
+        FROM Driver
+        WHERE UserID = ?
+    ''', [session['userid']]).fetchone()
+
+    conn.close()
+    if driver is None:
+        return redirect(url_for('home'))
+
+    return render_template(
+        'driver_dashboard.html',
+        balance=driver['AccountBalance']
+    )
 
 
 # Support staff dashboard
@@ -222,148 +237,13 @@ def support_dashboard():
 # safety alert staff dashboard
 @app.route('/safety-alert-staff')
 def safety_alert_staff():
-    #check if user is logged in
-    if 'userid' not in session:
-        return redirect(url_for('home'))
+    return render_template('safety_alert_staff.html')
 
-    userid = session['userid']
-
-    conn = db.get_db_connection()
-    cur = conn.cursor()
-
-    #check if user is staff
-    staff = cur.execute('''
-        select UserID 
-        from SupportStaff
-        where UserID = ?
-    ''', [userid]).fetchone()
-
-    if not staff:
-        conn.close()
-        return redirect(url_for('home'))
-
-    alerts = cur.execute("""
-        select * 
-        from SafetyAlert
-        order by 
-            case 
-                when AlertStatus = 'open' then 1
-                when AlertStatus = 'investigating' then 2
-                when AlertStatus = 'closed' then 3
-                else 4
-            end,
-            AlertDateTime desc
-    """).fetchall()
-
-    conn.close()
-    return render_template('safety_alert_staff.html', alerts=alerts)
-
-
-#review safety alert
-@app.route('/review-safety-alert/<int:alert_id>', methods=["POST"])
-def review_safety_alert(alert_id):
-    #check if user is logged in
-    if 'userid' not in session:
-        return redirect(url_for('home'))
-
-    userid = session['userid']
-
-    conn = db.get_db_connection()
-    cur = conn.cursor()
-
-    #check if user is staff
-    staff = cur.execute('''
-        select UserID 
-        from SupportStaff
-        where UserID = ?
-    ''', [userid]).fetchone()
-
-    if not staff:
-        conn.close()
-        return redirect(url_for('home'))
-
-    #retrieve review info
-    status = request.form.get('status', "").strip()
-    response = request.form.get('response', '').strip()
-
-    if status not in ['investigating', 'open', 'resolved'] or not response:
-        conn.close()
-        return redirect(url_for('safety_alert_staff'))
-
-    #update safety alert
-    cur.execute("""
-        update SafetyAlert
-        set AlertStatus = ?, 
-            ReviewedBy = ?, 
-            ResponseDescription = ?,
-            ResponseDateTime = datetime('now')
-        where AlertID = ?
-    """, [status, userid, response, alert_id])
-
-    conn.commit()
-    conn.close()
-
-    return redirect(url_for('safety_alert_staff'))
 
 # safety alert report screen
-@app.route('/safety-alert-report', methods=['GET', 'POST'])
+@app.route('/safety-alert-report')
 def safety_alert_report():
-    #check if user is logged in
-    if 'userid' not in session:
-        return redirect(url_for('home'))
-
-    userid = session['userid']
-
-    conn = db.get_db_connection()
-    cur = conn.cursor()
-
-    error = None
-    message = None
-
-    #retrieve only rides belonging to current user
-    rides = cur.execute("""
-        select RequestID, PickupLocation, DropoffLocation
-        from RideRequest
-        where RiderID = ?
-        order by RequestDateTime desc
-    """, [userid]).fetchall()
-
-    if request.method == 'POST':
-        request_id = request.form.get('requestID', type=int)
-        alert_type = request.form.get('alertType', "").strip()
-        description = request.form.get('description', '').strip()
-        severity_level = request.form.get('severity_level', '').strip()
-
-        if not request_id or not alert_type or not description or not severity_level:
-            error = "Please complete all fields."
-
-        else:
-            #verify that selected ride belongs to this user
-            ride = cur.execute("""
-                select RequestID
-                from RideRequest
-                where RequestID = ?
-                and RiderID = ?
-            """, [request_id, userid]).fetchone()
-
-            if not ride:
-                error = 'Invalid ride selection'
-            else:
-                #insert safety alert
-                cur.execute("""
-                    insert into SafetyAlert (RequestID, ReportedByUserID, AlertType, AlertDescription, AlertDateTime, SeverityLevel, AlertStatus)
-                    values (?, ?, ?, ?, datetime('now'), ?, ?)
-                """, [request_id, userid, alert_type, description, severity_level, 'open'])
-
-                conn.commit()
-                message = 'Safety Alert submitted successfully.'
-
-    conn.close()
-    return render_template(
-        'safety_alert_report.html',
-        rides=rides, 
-        error=error, 
-        message=message)
+    return render_template('safety_alert_report.html')
 
 
 
@@ -544,6 +424,7 @@ def ride_request(offering_id):
             ro.FareRate,
             ro.CategoryID,
             ro.OfferingDetails,
+            ro.AvailabilityStatus,
             v.Make,
             v.Model,
             v.VehicleCapacity,
@@ -599,30 +480,15 @@ def ride_request(offering_id):
             ''', [userid, offering_id, pickup, dropoff,
                   pickup_zip, dropoff_zip, total_fare, seats])
 
-            # Reduce available seats
+            # Update offering status if all seats are booked
             remaining_seats = ride['AvailableSeats'] - seats
 
             if remaining_seats == 0:
                 cur.execute('''
-                    UPDATE RideOffering
-                    SET AvailableSeats = ?,
-                        AvailabilityStatus = 'fully_booked',
-                        AvailabilityStatusCode = 2
-                    WHERE OfferingID = ?
-                ''', [remaining_seats, offering_id])
-            else:
-                cur.execute('''
-                    UPDATE RideOffering
-                    SET AvailableSeats = ?
-                    WHERE OfferingID = ?
-                ''', [remaining_seats, offering_id])
-
-            # Add the fare to the driver's account balance
-            cur.execute('''
-                UPDATE Driver
-                SET AccountBalance = AccountBalance + ?
-                WHERE UserID = ?
-            ''', [total_fare, ride['DriverID']])
+                UPDATE RideOffering
+                SET AvailabilityStatus = 'fully_booked'
+                WHERE OfferingID = ?
+                ''', [offering_id])
 
             conn.commit()
             message = "Ride request submitted successfully."
@@ -686,6 +552,53 @@ def get_driver_offerings(userid, conn):
         ORDER BY ro.DateCreated DESC
     """, [userid]).fetchall()
 
+# View rides assigned to the driver
+@app.route('/driver/rides')
+def driver_rides():
+
+    if 'userid' not in session:
+        return redirect(url_for('home'))
+
+    conn = db.get_db_connection()
+
+    rides = conn.execute('''
+        SELECT
+            rr.RequestID,
+            rr.RiderID,
+            rr.PickupLocation,
+            rr.DropoffLocation,
+            rr.PickupZipCode,
+            rr.DropoffZipCode,
+            rr.FareAmount,
+            rr.SeatCount,
+            rr.RequestDateTime,
+            rr.RequestStatus,
+            rr.CompletionTime,
+            u.FullName AS RiderName,
+            u.PhoneNum AS RiderPhone
+
+        FROM RideRequest rr
+
+        JOIN RideOffering ro
+            ON rr.OfferingID = ro.OfferingID
+
+        JOIN Vehicle v
+            ON ro.VehicleID = v.VehicleID
+
+        JOIN User u
+            ON rr.RiderID = u.UserID
+
+        WHERE v.DriverID = ?
+
+        ORDER BY rr.RequestDateTime DESC
+    ''', [session['userid']]).fetchall()
+
+    conn.close()
+
+    return render_template(
+        'driver_rides.html',
+        rides=rides
+    )
 
 # Driver's offerings page
 @app.route('/driver/offerings')
@@ -982,6 +895,7 @@ def remove_offering(offering_id):
 
     return redirect(url_for('driver_offerings'))
 
+# Ride-Type Category Functions
 def get_root_categories():
     conn = db.get_db_connection()
 
@@ -1101,6 +1015,81 @@ def view_category(category_id):
         offerings=offerings
     )
 
+# Complete a ride and credit the driver's balance
+@app.route('/driver/rides/complete/<int:request_id>',
+           methods=['POST'])
+def complete_ride(request_id):
+
+    if 'userid' not in session:
+        return redirect(url_for('home'))
+
+    driver_id = session['userid']
+
+    conn = db.get_db_connection()
+
+    try:
+        # Start a transaction to prevent duplicate payments
+        conn.execute('BEGIN IMMEDIATE')
+
+        # Find the ride and verify driver ownership
+        ride = conn.execute('''
+            SELECT
+                rr.RequestID,
+                rr.FareAmount,
+                rr.RequestStatus,
+                v.DriverID
+
+            FROM RideRequest rr
+
+            JOIN RideOffering ro
+                ON rr.OfferingID = ro.OfferingID
+
+            JOIN Vehicle v
+                ON ro.VehicleID = v.VehicleID
+
+            WHERE rr.RequestID = ?
+              AND v.DriverID = ?
+        ''', [request_id, driver_id]).fetchone()
+
+        if ride is None:
+            conn.rollback()
+            return "Ride not found or unauthorized.", 404
+
+        # Only in-progress rides can be completed
+        if ride['RequestStatus'] != 'in_progress':
+            conn.rollback()
+            return "This ride cannot be completed.", 400
+
+        # Update ride status and completion time
+        cur = conn.execute('''
+            UPDATE RideRequest
+            SET RequestStatus = 'completed',
+                CompletionTime = datetime('now')
+            WHERE RequestID = ?
+              AND RequestStatus = 'in_progress'
+        ''', [request_id])
+
+        if cur.rowcount != 1:
+            conn.rollback()
+            return "Ride could not be completed.", 400
+
+        # Credit the driver
+        conn.execute('''
+            UPDATE Driver
+            SET AccountBalance = AccountBalance + ?
+            WHERE UserID = ?
+        ''', [ride['FareAmount'], driver_id])
+
+        conn.commit()
+
+    except Exception:
+        conn.rollback()
+        raise
+
+    finally:
+        conn.close()
+
+    return redirect(url_for('driver_rides'))
 
 def has_reviewed_ride(request_id):
     """Check whether a ride already has a review."""

@@ -13,4 +13,9 @@ tables = conn.execute("""
 for table in tables:
     print(table["name"])
 
-
+conn.execute('''
+    ALTER TABLE Driver
+ADD COLUMN AccountBalance REAL NOT NULL DEFAULT 0.00;
+''')
+conn.commit()
+conn.close()

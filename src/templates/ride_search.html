@@ -7,7 +7,7 @@
 <body>
 
     <h1>Search for Rides</h1>
-
+    
     <form action="/ride-search" method="GET">
 
         <label>Keyword:</label>
@@ -109,7 +109,10 @@
         <p>No available rides found.</p>
 
     {% endif %}
+    <br>
 
+    <a href="{{ url_for('rider_dashboard') }}">Return to Dashboard</a>
+    <br>
 </body>
 </html>
 

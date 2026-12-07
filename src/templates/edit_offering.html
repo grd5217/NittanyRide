@@ -1,51 +1,41 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Publish Ride Offering</title>
+    <title>Edit Ride Offering</title>
     <link rel="stylesheet"
           href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 
 <body class="dashboard-page">
 
-    <h1>Publish a Ride Offering</h1>
+    <div class="offering-form">
 
-    <p>
-        <a href="{{ url_for('driver_offerings') }}">Back to My Offerings</a>
-    </p>
+        <h1>Edit Ride Offering</h1>
 
-    {% if error %}
-        <p class="login-error">{{ error }}</p>
-    {% endif %}
+        <p>
+            <strong>Vehicle:</strong>
+            {{ offering['Year'] }}
+            {{ offering['Make'] }}
+            {{ offering['Model'] }}
+        </p>
 
-    {% if vehicles %}
+        <p>
+            <strong>License Plate:</strong>
+            {{ offering['LicensePlate'] }}
+        </p>
 
-        <form method="POST" class="offering-form">
+        <p>
+            <strong>Available Seats:</strong>
+            {{ offering['AvailableSeats'] }}
+        </p>
 
-            <label for="vehicle_id">Select Vehicle</label>
+        {% if error %}
+            <p class="login-error">{{ error }}</p>
+        {% endif %}
 
-            <select name="vehicle_id" id="vehicle_id" required>
-                {% for vehicle in vehicles %}
-                    <option value="{{ vehicle['VehicleID'] }}">
-                        {{ vehicle['Year'] }}
-                        {{ vehicle['Make'] }}
-                        {{ vehicle['Model'] }}
-                        - {{ vehicle['LicensePlate'] }}
-                        ({{ vehicle['VehicleCapacity'] }} seats)
-                    </option>
-                {% endfor %}
-            </select>
-
-            <label for="category_id">Ride Category</label>
-
-            <select name="category_id" id="category_id" required>
-                {% for category in categories %}
-                    <option value="{{ category['CategoryID'] }}">
-                        {{ category['CategoryLabel'] }}
-                    </option>
-                {% endfor %}
-            </select>
+        <form method="POST">
 
             <label for="fare_rate">Fare per Seat ($)</label>
 
@@ -54,29 +44,44 @@
                    id="fare_rate"
                    min="0.01"
                    step="0.01"
+                   value="{{ offering['FareRate'] }}"
                    required>
 
             <label for="details">Offering Description</label>
 
             <textarea name="details"
                       id="details"
-                      rows="5"
-                      placeholder="Describe your ride service..."></textarea>
+                      rows="5">{{ offering['OfferingDetails'] or '' }}</textarea>
 
-            <p>
-                Available seats will be calculated automatically
-                using your vehicle capacity and reserved ride requests.
-            </p>
+            <label for="availability_status">Availability Status</label>
 
-            <button type="submit">Publish Offering</button>
+            <select name="availability_status"
+                    id="availability_status"
+                    required>
+
+                <option value="available"
+                    {% if offering['AvailabilityStatus'] == 'available' %}selected{% endif %}>
+                    Available
+                </option>
+
+                <option value="unavailable"
+                    {% if offering['AvailabilityStatus'] == 'unavailable' %}selected{% endif %}>
+                    Unavailable
+                </option>
+
+            </select>
+
+            <button type="submit">Save Changes</button>
 
         </form>
 
-    {% else %}
+        <p>
+            <a href="{{ url_for('driver_offerings') }}">
+                Back to My Offerings
+            </a>
+        </p>
 
-        <p>You need to register a vehicle before publishing an offering.</p>
-
-    {% endif %}
+    </div>
 
 </body>
 </html>
