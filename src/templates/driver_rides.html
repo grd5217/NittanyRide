@@ -41,7 +41,29 @@
                 <p><strong>Status:</strong>
                     {{ ride['RequestStatus'] }}</p>
 
-                {% if ride['RequestStatus'] == 'in_progress' %}
+                {% if ride['RequestStatus'] == 'pending' %}
+
+                    <form method="POST"
+                          action="{{ url_for('accept_ride',
+                          request_id=ride['RequestID']) }}">
+
+                        <button type="submit">
+                            Accept Ride
+                        </button>
+
+                    </form>
+
+                    <form method="POST"
+                          action="{{ url_for('reject_ride',
+                          request_id=ride['RequestID']) }}">
+
+                        <button type="submit">
+                            Reject Ride
+                        </button>
+
+                    </form>
+
+                {% elif ride['RequestStatus'] == 'in_progress' %}
 
                     <form method="POST"
                           action="{{ url_for('complete_ride',
@@ -57,6 +79,10 @@
 
                     <p>Ride completed!</p>
 
+                {% elif ride['RequestStatus'] == 'rejected' %}
+
+                    <p>Ride rejected!</p>
+                
                 {% endif %}
 
             </div>
