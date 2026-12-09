@@ -1,4 +1,3 @@
-
 from flask import Flask, render_template, request, redirect, url_for, session
 from werkzeug.security import generate_password_hash, check_password_hash
 from database import db 
@@ -364,6 +363,59 @@ def signup_review():
 @app.route('/rider')
 def rider_dashboard():
     return render_template('rider_dashboard.html')
+
+
+# View ride requests submitted by the rider
+@app.route('/rider/requests')
+def rider_requests():
+
+    if 'userid' not in session:
+        return redirect(url_for('home'))
+
+    userid = session['userid']
+
+    conn = db.get_db_connection()
+
+    requests = conn.execute("""
+        SELECT
+            rr.RequestID,
+            rr.OfferingID,
+            rr.RequestDateTime,
+            rr.PickupLocation,
+            rr.DropoffLocation,
+            rr.FareAmount,
+            rr.SeatCount,
+            rr.RequestStatus,
+            u.FullName AS DriverName,
+            v.Make,
+            v.Model,
+            v.Year
+
+        FROM RideRequest rr
+
+        JOIN RideOffering ro
+            ON rr.OfferingID = ro.OfferingID
+
+        JOIN Vehicle v
+            ON ro.VehicleID = v.VehicleID
+
+        JOIN Driver d
+            ON v.DriverID = d.UserID
+
+        JOIN User u
+            ON d.UserID = u.UserID
+
+        WHERE rr.RiderID = ?
+
+        ORDER BY rr.RequestDateTime DESC
+    """, [userid]).fetchall()
+
+    conn.close()
+
+    return render_template(
+        'rider_requests.html',
+        requests=requests
+    )
 
 
 # Driver dashboard
