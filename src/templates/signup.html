@@ -30,8 +30,63 @@
         <label>Zip Code</label>
         <input type="text" name="zipCode" required />
 
+        <div class="role-option">
+          <input type="radio" name="role" value="Rider" required onchange="showRoleFields()"/>
+          <label>Rider</label>
+        </div>
+
+        <div class="role-option">
+          <input type="radio" name="role" value="Driver" required onchange="showRoleFields()"/>
+          <label>Driver</label>
+        </div>
+        
+        <div class="role-option">
+          <input type="radio" name="role" value="Staff" required onchange="showRoleFields()"/>
+          <label>Staff</label>
+        </div>
+
+        <div id="driver-fields" style="display: none;">
+          <label>Driver License Number</label>
+          <input type="text" name="dln" id="dln">
+        </div>
+        
+        <div id="staff-fields" style="display: none;">
+          <label>Employee ID</label>
+          <input type="text" name="employeeID" id="employeeID">
+
+          <div class="role-option">
+            <input type="radio" name="staffRole" value="Administrator"/>
+            <label>Administrator</label>
+          </div>
+
+          <div class="role-option">
+            <input type="radio" name="staffRole" value="SupportStaff"/>
+            <label>Support Staff</label>
+          </div>
+        </div>
+
         <button type="submit" class="button">Submit</button>
       </form>
     </div>
+
+
+
+    <script>
+      function showRoleFields() {
+        const role = document.querySelector('input[name="role"]:checked').value;
+        const driverFields = document.getElementById('driver-fields');
+        const staffFields = document.getElementById('staff-fields');
+
+        driverFields.style.display = role === 'Driver' ? 'block' : 'none';
+        staffFields.style.display = role === 'Staff' ? 'block' : 'none';
+
+        document.getElementById('dln').required = role === 'Driver';
+        document.getElementById('employeeID').required = role === 'Staff';
+
+        document.querySelectorAll('input[name="staffRole"]').forEach(input => {
+          input.required = role === 'Staff';
+        });
+      }
+    </script>
   </body>
 </html>

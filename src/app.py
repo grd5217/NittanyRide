@@ -104,13 +104,16 @@ def signup_screen():
         email = request.form['email'].strip()   #html already requires email format
         password = request.form['password'].strip()     #not putting restrictions on passwords
         fullName = request.form['fullName'].strip().split()  #remove extra spaces on ends, return list of first and last name
-        
         phoneNum = request.form['phoneNum'].strip()
         for i in ['-', '(', ')']:
             phoneNum = phoneNum.replace(i, '')
 
         street = request.form['street'].strip()
         zipCode = request.form['zipCode'].strip()
+        role = request.form.get('role')
+        dln = request.form.get('dln', '').strip()
+        employeeID = request.form.get('employeeID', '').strip()
+        staffRole = request.form.get('staffRole')
 
         # validate inputs 
         # No password or street constraints.  
@@ -143,6 +146,16 @@ def signup_screen():
         #format error
         if len(error_list) > 0:
             error = 'Invalid input for: ' + ', '.join(error_list)   
+
+        if role not in ['Rider', 'Driver', 'Staff']:
+            error_list.append('Role')
+
+        if role == 'Driver' and not dln:
+            error_list.append('Driver License Number')
+
+        if role == 'Staff':
+            if not employeeID or staffRole not in ['Administrator', 'SupportStaff']:
+                error_list.append('Staff Information')
 
         if error == '':
             #create db connection
@@ -193,6 +206,24 @@ def signup_screen():
                 insert into User (UserID, Password, FullName, PhoneNum, Street, ZipCode, RegistrationDate, AccountStatus)
                 values (?, ?, ?, ?, ?, ?, ?, ?)
             ''', [email, hashed_pass, fullName, phoneNum, street, zipCode, reg_date, 'deactivated'])
+
+
+            if role == 'Rider':
+                cur.execute('''
+                    insert into Rider (UserID, RiderSince)
+                    values (?, ?)
+                ''', [email, reg_date])
+            elif role == 'Driver':
+                cur.execute('''
+                    insert into Driver (UserID, DLN, DriverStatus, ApprovalDate, AccountBalance)
+                    values (?,?,?,?,?)
+                ''', [email, dln, 'inactive', None, 0.0])
+            elif role == 'Staff':
+                cur.execute('''
+                    insert into SupportStaff (UserID, EmployeeID, StaffRole)
+                    values (?,?,?)
+                ''', [email, employeeID, role])
+
 
             conn.commit()
             conn.close()
@@ -380,10 +411,6 @@ def safety_alert_report():
         rides=rides, 
         error=error, 
         message=message)
-
-
-
-
 
 # Ride Search
 @app.route('/ride-search')

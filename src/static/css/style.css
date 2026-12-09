@@ -164,3 +164,20 @@ body.dashboard-page a {
 .offering-form textarea {
     resize: vertical;
 }
+
+.role-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    margin-top: 8px;
+}
+
+.role-option input {
+    width: auto;
+    margin: 0;
+}
+
+.role-option label {
+    margin: 0;
+}
