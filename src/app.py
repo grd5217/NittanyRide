@@ -63,7 +63,7 @@ def home():
 
         if user and verify_password(email, password, conn):
 
-            if user['AccountStatus'] == 'inactive':
+            if user['AccountStatus'] == 'deactivated':
                 error = "Account deactivated.  If you are a new user, please wait for staff to approve you."
             elif user['AccountStatus'] == 'suspended':
                 error = 'Unable to login.  Account suspended by Staff team.'
