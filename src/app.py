@@ -65,7 +65,8 @@ def home():
 
             if user['AccountStatus'] == 'deactivated':
                 error = "Account deactivated.  If you are a new user, please wait for staff to approve you."
-
+            elif user['AccountStatus'] == 'suspended':
+                error = 'Unable to login.  Account suspended by Staff team.'
             else:
                 print("accepted login")
 
@@ -217,7 +218,7 @@ def signup_screen():
                 cur.execute('''
                     insert into Driver (UserID, DLN, DriverStatus, ApprovalDate, AccountBalance)
                     values (?,?,?,?,?)
-                ''', [email, dln, 'inactive', None, 0.0])
+                ''', [email, dln, 'inactive', '', 0.0])
             elif role == 'Staff':
                 cur.execute('''
                     insert into SupportStaff (UserID, EmployeeID, StaffRole)
@@ -231,63 +232,139 @@ def signup_screen():
     
     return render_template('signup.html', error=error)
 
-
-# Rider dashboard
-@app.route('/rider')
-def rider_dashboard():
-    return render_template('rider_dashboard.html')
-
-# View ride requests submitted by the rider
-@app.route('/rider/requests')
-def rider_requests():
-
+# staff signup review dash
+@app.route('/signup-review', methods= ['POST', 'GET'])
+def signup_review():
     if 'userid' not in session:
         return redirect(url_for('home'))
 
     userid = session['userid']
 
     conn = db.get_db_connection()
+    cur = conn.cursor()
 
-    requests = conn.execute("""
-        SELECT
-            rr.RequestID,
-            rr.OfferingID,
-            rr.RequestDateTime,
-            rr.PickupLocation,
-            rr.DropoffLocation,
-            rr.FareAmount,
-            rr.SeatCount,
-            rr.RequestStatus,
-            u.FullName AS DriverName,
-            v.Make,
-            v.Model,
-            v.Year
+    #check if user is staff
+    staff = cur.execute('''
+        select UserID, StaffRole from SupportStaff where UserID = ?
+    ''', [userid]).fetchone()
 
-        FROM RideRequest rr
+    if not staff:
+        conn.close()
+        return redirect(url_for('home'))
 
-        JOIN RideOffering ro
-            ON rr.OfferingID = ro.OfferingID
+    #handle approval or rejection
+    if request.method == 'POST':
+        applicant = request.form.get('userID')
+        action = request.form.get('action')
 
-        JOIN Vehicle v
-            ON ro.VehicleID = v.VehicleID
+        if action in ['approve', 'reject']:
+            #check that applicant is still pending
+            pending = cur.execute('''
+                select UserID from User where UserID = ? and AccountStatus = 'deactivated'
+            ''', [applicant]).fetchone()
+            if pending:
+                #determine role
+                applicant_role = cur.execute('''
+                    select 
+                        case
+                            when exists (
+                                select 1 from Driver where UserID = ?
+                            ) then 'Driver'
 
-        JOIN Driver d
-            ON v.DriverID = d.UserID
+                            when exists (
+                                select 1 from Rider where UserID = ?
+                            ) then 'Rider'
+                            
+                            when exists (
+                                select 1 from SupportStaff where UserID = ?
+                            ) then 'Staff'
 
-        JOIN User u
-            ON d.UserID = u.UserID
+                            else 'Unknown'
+                        end as Role
+                ''', [applicant, applicant, applicant]).fetchone()
 
-        WHERE rr.RiderID = ?
+                role = applicant_role['Role']
 
-        ORDER BY rr.RequestDateTime DESC
-    """, [userid]).fetchall()
+                if role == 'Unknown':
+                    conn.close()
+                    return redirect(url_for('signup_review'))
 
+                #only administrators can approve staff applications
+                if (role == 'Staff' and staff['StaffRole'] != 'Administrator'):
+                    conn.close()
+                    return redirect(url_for('signup_review'))
+
+                #approve application
+                if action == 'approve':
+                    cur.execute('''
+                        update User set AccountStatus = 'active' where UserID = ?
+                    ''', [applicant])
+
+                    if role == 'Driver':
+                        cur.execute('''
+                            update Driver set DriverStatus = 'active', 
+                            approvalDate = ?
+                            where UserID = ?
+                        ''', [date.today(), applicant])
+                else:   #reject application
+                    cur.execute('''
+                        update User
+                        set AccountStatus = 'suspended'
+                        where UserID = ?
+                    ''', [applicant])
+
+                    if role == 'Driver':
+                        cur.execute('''
+                            update Driver 
+                            set DriverStatus = 'suspended'
+                            where UserID = ?
+                        ''', [applicant])
+        conn.commit()
+        conn.close()
+        return redirect(url_for('signup_review'))
+
+    #retrieve pending signups
+    pending_signups = cur.execute('''
+        select 
+            User.UserID, User.FullName, User.PhoneNum, User.Street, User.ZipCode, User.RegistrationDate,
+
+            case
+                when Driver.UserID is not null then 'Driver'
+                when Rider.UserID is not null then 'Rider'
+                when SupportStaff.UserID is not null then 'Staff'
+                else 'Unknown'
+            end as Role, 
+
+            Driver.DLN, 
+            SupportStaff.EmployeeID, 
+            SupportStaff.StaffRole
+
+        from User
+
+        left join Rider
+            on User.UserID = Rider.UserID
+        left join Driver 
+            on User.UserID = Driver.UserID
+        left join SupportStaff
+            on User.UserID = SupportStaff.UserID
+        
+        where User.AccountStatus = 'deactivated'
+
+        order by User.RegistrationDate asc
+    ''').fetchall()
+
+    
     conn.close()
+    return render_template('signup_review.html', pending_signups=pending_signups)
 
-    return render_template(
-        'rider_requests.html',
-        requests=requests
-    )
+                
+
+
+# Rider dashboard
+@app.route('/rider')
+def rider_dashboard():
+    return render_template('rider_dashboard.html')
+
 
 # Driver dashboard
 @app.route('/driver')
@@ -650,8 +727,7 @@ def ride_request(offering_id):
                 SELECT SUM(rr.SeatCount)
                 FROM RideRequest rr
                 WHERE rr.OfferingID = ro.OfferingID
-                AND rr.RequestStatus IN
-                    ('pending', 'accepted', 'in_progress')
+                AND rr.RequestStatus IN ('pending', 'accepted', 'in_progress')
             ), 0) AS AvailableSeats
 
         FROM RideOffering ro
@@ -666,39 +742,16 @@ def ride_request(offering_id):
         conn.close()
         return "Ride not found."
 
-    # Get the rider's saved payment cards
-    payment_cards = cur.execute('''
-        SELECT
-            CardID,
-            CardType,
-            LastFour,
-            ExpirationDate,
-            CardholderName,
-            IsDefault
-        FROM PaymentCard
-        WHERE RiderID = ?
-        ORDER BY IsDefault DESC
-    ''', [userid]).fetchall()
-
     if request.method == 'POST':
 
-        try:
-            seats = int(request.form['seats'])
-        except (ValueError, KeyError):
-            seats = 0
-
-        pickup = request.form.get('pickup', '').strip()
-        dropoff = request.form.get('dropoff', '').strip()
-        pickup_zip = request.form.get('pickup_zip', '').strip()
-        dropoff_zip = request.form.get('dropoff_zip', '').strip()
-
-        payment_option = request.form.get('payment_option')
+        seats = int(request.form['seats'])
+        pickup = request.form['pickup']
+        dropoff = request.form['dropoff']
+        pickup_zip = request.form['pickup_zip']
+        dropoff_zip = request.form['dropoff_zip']
 
         if seats <= 0:
             error = "Please select at least one seat."
-
-        elif not pickup or not dropoff or not pickup_zip or not dropoff_zip:
-            error = "Please complete all ride information."
 
         elif ride['AvailabilityStatus'] != 'available':
             error = "This ride is not available."
@@ -707,185 +760,31 @@ def ride_request(offering_id):
             error = "Not enough seats available."
 
         else:
+            total_fare = seats * ride['FareRate']
 
-            card_id = None
+            # Add the ride request
+            cur.execute('''
+                INSERT INTO RideRequest
+                (RiderID, OfferingID, RequestDateTime,
+                 PickupLocation, DropoffLocation,
+                 PickupZipCode, DropoffZipCode,
+                 FareAmount, RequestStatus, SeatCount)
+                VALUES (?, ?, datetime('now'), ?, ?, ?, ?, ?, 'pending', ?)
+            ''', [userid, offering_id, pickup, dropoff,
+                  pickup_zip, dropoff_zip, total_fare, seats])
 
-            # Use an existing saved card
-            if payment_option == 'saved':
+            # Update offering status if all seats are booked
+            remaining_seats = ride['AvailableSeats'] - seats
 
-                try:
-                    card_id = int(request.form.get('card_id'))
-                except (ValueError, TypeError):
-                    card_id = None
+            if remaining_seats == 0:
+                cur.execute('''
+                UPDATE RideOffering
+                SET AvailabilityStatus = 'fully_booked'
+                WHERE OfferingID = ?
+                ''', [offering_id])
 
-                card = cur.execute('''
-                    SELECT CardID
-                    FROM PaymentCard
-                    WHERE CardID = ?
-                    AND RiderID = ?
-                ''', [card_id, userid]).fetchone()
-
-                if card is None:
-                    error = "Please select a valid saved payment card."
-
-            # Enter a new card
-            elif payment_option == 'new':
-
-                card_type = request.form.get('card_type', '').strip()
-                cardholder_name = request.form.get(
-                    'cardholder_name', ''
-                ).strip()
-                last_four = request.form.get('last_four', '').strip()
-                expiration_date = request.form.get(
-                    'expiration_date', ''
-                ).strip()
-
-                if not card_type or not cardholder_name or not expiration_date:
-                    error = "Please complete all payment information."
-
-                elif len(last_four) != 4 or not last_four.isdigit():
-                    error = "Please enter the last four digits of your card."
-
-                else:
-                    # Save a demo payment card.
-                    # This does not store the full card number.
-                    cur.execute('''
-                        INSERT INTO PaymentCard
-                        (RiderID, CardType, CardToken, LastFour,
-                         ExpirationDate, CardholderName, IsDefault)
-                        VALUES (
-                            ?, ?,
-                            'DEMO-' || lower(hex(randomblob(16))),
-                            ?, ?, ?, 0
-                        )
-                    ''', [
-                        userid,
-                        card_type,
-                        last_four,
-                        expiration_date,
-                        cardholder_name
-                    ])
-
-                    card_id = cur.lastrowid
-
-            else:
-                error = "Please select a payment method."
-
-            # Complete the ride request and demo payment
-            if error is None:
-
-                total_fare = seats * ride['FareRate']
-
-                if total_fare <= 0:
-                    error = "Invalid payment amount."
-
-                else:
-                    try:
-                        # Create the ride request
-                        cur.execute('''
-                            INSERT INTO RideRequest
-                            (RiderID, OfferingID, RequestDateTime,
-                             PickupLocation, DropoffLocation,
-                             PickupZipCode, DropoffZipCode,
-                             FareAmount, RequestStatus, SeatCount)
-                            VALUES (
-                                ?, ?, datetime('now'),
-                                ?, ?, ?, ?, ?, 'pending', ?
-                            )
-                        ''', [
-                            userid,
-                            offering_id,
-                            pickup,
-                            dropoff,
-                            pickup_zip,
-                            dropoff_zip,
-                            total_fare,
-                            seats
-                        ])
-
-                        request_id = cur.lastrowid
-
-                        # Record the demo payment
-                        cur.execute('''
-                            INSERT INTO Payment
-                            (RequestID, CardID, PaymentDateTime,
-                             Amount, PaymentStatus, PaymentMethod,
-                             TransactionType)
-                            VALUES (
-                                ?, ?, datetime('now'),
-                                ?, 'successful', 'Card', 'Charge'
-                            )
-                        ''', [
-                            request_id,
-                            card_id,
-                            total_fare
-                        ])
-
-                        # Update offering status if all seats are booked
-                        remaining_seats = (
-                            ride['AvailableSeats'] - seats
-                        )
-
-                        if remaining_seats == 0:
-                            cur.execute('''
-                                UPDATE RideOffering
-                                SET AvailabilityStatus = 'fully_booked'
-                                WHERE OfferingID = ?
-                            ''', [offering_id])
-
-                        conn.commit()
-
-                        message = (
-                            "Ride request submitted successfully! "
-                            "Demo payment recorded successfully. "
-                            "Your request is waiting for driver approval."
-                        )
-
-                        # Refresh available seats
-                        ride = cur.execute('''
-                            SELECT
-                                ro.OfferingID,
-                                ro.FareRate,
-                                ro.CategoryID,
-                                ro.OfferingDetails,
-                                ro.AvailabilityStatus,
-                                v.Make,
-                                v.Model,
-                                v.VehicleCapacity,
-                                d.UserID AS DriverID,
-
-                                v.VehicleCapacity - COALESCE((
-                                    SELECT SUM(rr.SeatCount)
-                                    FROM RideRequest rr
-                                    WHERE rr.OfferingID = ro.OfferingID
-                                    AND rr.RequestStatus IN
-                                        ('pending', 'accepted', 'in_progress')
-                                ), 0) AS AvailableSeats
-
-                            FROM RideOffering ro
-                            JOIN Vehicle v
-                                ON ro.VehicleID = v.VehicleID
-                            JOIN Driver d
-                                ON v.DriverID = d.UserID
-                            WHERE ro.OfferingID = ?
-                        ''', [offering_id]).fetchone()
-
-                        payment_cards = cur.execute('''
-                            SELECT
-                                CardID,
-                                CardType,
-                                LastFour,
-                                ExpirationDate,
-                                CardholderName,
-                                IsDefault
-                            FROM PaymentCard
-                            WHERE RiderID = ?
-                            ORDER BY IsDefault DESC
-                        ''', [userid]).fetchall()
-
-                    except Exception as e:
-                        conn.rollback()
-                        error = "Unable to complete the ride request: " + str(e)
+            conn.commit()
+            message = "Ride request submitted successfully."
 
     conn.close()
 
@@ -893,8 +792,7 @@ def ride_request(offering_id):
         'ride_request.html',
         ride=ride,
         message=message,
-        error=error,
-        payment_cards=payment_cards
+        error=error
     )
 
 # Ride Offering
@@ -933,7 +831,7 @@ def get_driver_offerings(userid, conn):
                     SELECT SUM(rr.SeatCount)
                     FROM RideRequest rr
                     WHERE rr.OfferingID = ro.OfferingID
-                      AND rr.RequestStatus IN ('pending', 'accepted', 'in_progress')
+                      AND rr.RequestStatus IN ('accepted', 'in_progress')
                 ), 0),
                 0
             ) AS AvailableSeats
@@ -994,190 +892,6 @@ def driver_rides():
         'driver_rides.html',
         rides=rides
     )
-
-# Accept a pending ride request
-@app.route('/driver/rides/accept/<int:request_id>', methods=['POST'])
-def accept_ride(request_id):
-
-    if 'userid' not in session:
-        return redirect(url_for('home'))
-
-    driver_id = session['userid']
-    conn = db.get_db_connection()
-
-    try:
-        conn.execute('BEGIN IMMEDIATE')
-
-        # Check that this ride belongs to the logged-in driver
-        ride = conn.execute('''
-            SELECT rr.RequestID, rr.RequestStatus, v.DriverID
-            FROM RideRequest rr
-            JOIN RideOffering ro
-                ON rr.OfferingID = ro.OfferingID
-            JOIN Vehicle v
-                ON ro.VehicleID = v.VehicleID
-            WHERE rr.RequestID = ?
-              AND v.DriverID = ?
-        ''', [request_id, driver_id]).fetchone()
-
-        if ride is None:
-            conn.rollback()
-            return "Ride not found or unauthorized.", 404
-
-        if ride['RequestStatus'] != 'pending':
-            conn.rollback()
-            return "This ride is not pending.", 400
-
-        conn.execute('''
-            UPDATE RideRequest
-            SET RequestStatus = 'accepted'
-            WHERE RequestID = ?
-              AND RequestStatus = 'pending'
-        ''', [request_id])
-
-        conn.commit()
-
-    except Exception:
-        conn.rollback()
-        raise
-
-    finally:
-        conn.close()
-
-    return redirect(url_for('driver_rides'))
-
-
-# Reject a pending ride request
-@app.route('/driver/rides/reject/<int:request_id>', methods=['POST'])
-def reject_ride(request_id):
-
-    if 'userid' not in session:
-        return redirect(url_for('home'))
-
-    driver_id = session['userid']
-    conn = db.get_db_connection()
-
-    try:
-        conn.execute('BEGIN IMMEDIATE')
-
-        # Check that this ride belongs to the logged-in driver
-        ride = conn.execute("""
-            SELECT rr.RequestID, rr.OfferingID, rr.RequestStatus,
-                   v.DriverID
-            FROM RideRequest rr
-            JOIN RideOffering ro
-                ON rr.OfferingID = ro.OfferingID
-            JOIN Vehicle v
-                ON ro.VehicleID = v.VehicleID
-            WHERE rr.RequestID = ?
-              AND v.DriverID = ?
-        """, [request_id, driver_id]).fetchone()
-
-        if ride is None:
-            conn.rollback()
-            return "Ride not found or unauthorized.", 404
-
-        if ride['RequestStatus'] != 'pending':
-            conn.rollback()
-            return "This ride is not pending.", 400
-
-        # Mark the ride request as rejected
-        conn.execute("""
-            UPDATE RideRequest
-            SET RequestStatus = 'rejected'
-            WHERE RequestID = ?
-              AND RequestStatus = 'pending'
-        """, [request_id])
-
-        # Find payments connected to this ride
-        payments = conn.execute("""
-            SELECT PaymentID, Amount, PaymentStatus
-            FROM Payment
-            WHERE RequestID = ?
-        """, [request_id]).fetchall()
-
-        for payment in payments:
-
-            # Record a refund if payment was successful
-            if payment['PaymentStatus'] == 'successful':
-
-                existing_refund = conn.execute("""
-                    SELECT RefundID
-                    FROM Refund
-                    WHERE PaymentID = ?
-                """, [payment['PaymentID']]).fetchone()
-
-                if existing_refund is None:
-                    conn.execute("""
-                        INSERT INTO Refund (
-                            PaymentID,
-                            SupportRequestID,
-                            RefundAmount,
-                            RefundStatus,
-                            RefundDateTime,
-                            RefundReason
-                        )
-                        VALUES (?, NULL, ?, 'successful',
-                                datetime('now'),
-                                'Driver rejected ride request')
-                    """, [payment['PaymentID'], payment['Amount']])
-
-            # Mark pending payments as failed
-            elif payment['PaymentStatus'] == 'pending':
-
-                conn.execute("""
-                    UPDATE Payment
-                    SET PaymentStatus = 'failed'
-                    WHERE PaymentID = ?
-                      AND PaymentStatus = 'pending'
-                """, [payment['PaymentID']])
-
-        # Recalculate available seats after rejecting the request
-        offering = conn.execute("""
-            SELECT
-                ro.OfferingID,
-                ro.AvailabilityStatus,
-                v.VehicleCapacity,
-                COALESCE((
-                    SELECT SUM(rr.SeatCount)
-                    FROM RideRequest rr
-                    WHERE rr.OfferingID = ro.OfferingID
-                      AND rr.RequestStatus IN (
-                          'pending', 'accepted', 'in_progress'
-                      )
-                ), 0) AS BookedSeats
-            FROM RideOffering ro
-            JOIN Vehicle v
-                ON ro.VehicleID = v.VehicleID
-            WHERE ro.OfferingID = ?
-        """, [ride['OfferingID']]).fetchone()
-
-        # Keep offerings that the driver manually removed unavailable
-        if offering['AvailabilityStatus'] != 'unavailable':
-
-            if offering['VehicleCapacity'] > offering['BookedSeats']:
-                new_status = 'available'
-            else:
-                new_status = 'fully_booked'
-
-            conn.execute("""
-                UPDATE RideOffering
-                SET AvailabilityStatus = ?,
-                    LastUpdated = datetime('now')
-                WHERE OfferingID = ?
-            """, [new_status, ride['OfferingID']])
-
-        conn.commit()
-
-    except Exception:
-        conn.rollback()
-        raise
-
-    finally:
-        conn.close()
-
-    return redirect(url_for('driver_rides'))
-
 
 # Driver's offerings page
 @app.route('/driver/offerings')
@@ -1371,7 +1085,7 @@ def edit_offering(offering_id):
                     SELECT SUM(rr.SeatCount)
                     FROM RideRequest rr
                     WHERE rr.OfferingID = ro.OfferingID
-                      AND rr.RequestStatus IN ('pending', 'accepted', 'in_progress')
+                      AND rr.RequestStatus IN ('accepted', 'in_progress')
                 ), 0),
                 0
             ) AS AvailableSeats
