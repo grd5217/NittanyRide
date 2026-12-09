@@ -63,9 +63,10 @@ def home():
 
         if user and verify_password(email, password, conn):
 
-            if user['AccountStatus'] != 'active':
+            if user['AccountStatus'] == 'inactive':
                 error = "Account deactivated.  If you are a new user, please wait for staff to approve you."
-
+            elif user['AccountStatus'] == 'suspended':
+                error = 'Unable to login.  Account suspended by Staff team.'
             else:
                 print("accepted login")
 
@@ -289,7 +290,7 @@ def signup_review():
                     return redirect(url_for('signup_review'))
 
                 #only administrators can approve staff applications
-                if (role == 'Staff' and action == 'approve' and staff['StaffRole'] != 'Administrator'):
+                if (role == 'Staff' and staff['StaffRole'] != 'Administrator'):
                     conn.close()
                     return redirect(url_for('signup_review'))
 
