@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>My Ride Requests</title>
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/style.css') }}"
+    />
+</head>
+
+<body class="dashboard-page">
+
+    <h1>My Ride Requests</h1>
+
+    {% if requests %}
+
+        {% for ride in requests %}
+
+            <h3>Request #{{ ride['RequestID'] }}</h3>
+
+            <p>
+                Vehicle: {{ ride['Year'] }}
+                {{ ride['Make'] }} {{ ride['Model'] }}
+            </p>
+
+            <p>
+                Driver: {{ ride['DriverName'] }}
+            </p>
+
+            <p>
+                Pickup: {{ ride['PickupLocation'] }}
+            </p>
+
+            <p>
+                Dropoff: {{ ride['DropoffLocation'] }}
+            </p>
+
+            <p>
+                Seats: {{ ride['SeatCount'] }}
+            </p>
+
+            <p>
+                Total Fare: ${{ "%.2f"|format(ride['FareAmount']) }}
+            </p>
+
+            <p>
+                Status: <strong>{{ ride['RequestStatus'] }}</strong>
+            </p>
+
+            <hr>
+
+        {% endfor %}
+
+    {% else %}
+
+        <p>You have not submitted any ride requests yet.</p>
+
+    {% endif %}
+
+    <p>
+        <a href="{{ url_for('rider_dashboard') }}">
+            Back to Rider Dashboard
+        </a>
+    </p>
+
+</body>
+</html>
