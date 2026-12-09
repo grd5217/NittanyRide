@@ -6,11 +6,13 @@
     <link rel="stylesheet"
           href="{{ url_for('static', filename='css/style.css') }}">
 </head>
-<body>
+<body class="dashboard-page">
 
 <h1>My Driver Reviews</h1>
 
-<a href="{{ url_for('driver_dashboard') }}">Back to Dashboard</a>
+<div class="back-link"></div>
+    <a href="{{ url_for('driver_dashboard') }}">Back to Dashboard</a>
+</div>
 
 <div class="rating-summary">
     <h2>Average Rating</h2>
