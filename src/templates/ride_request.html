@@ -3,6 +3,7 @@
 <head>
     <title>Request a Ride</title>
 </head>
+
 <body>
 
     <h1>Request a Ride</h1>
@@ -23,12 +24,12 @@
 
     <hr>
 
-    <h2>Enter Your Ride Information</h2>
-
     <form method="POST">
 
+        <h2>Enter Your Ride Information</h2>
+
         <label>Number of Seats:</label>
-        <input type="number" name="seats" min="1" required>
+        <input type="number" name="seats" min="1" max="{{ ride['AvailableSeats'] }}" required>
 
         <br><br>
 
@@ -50,7 +51,70 @@
         <label>Dropoff ZIP Code:</label>
         <input type="text" name="dropoff_zip" required>
 
+        <hr>
+
+        <h2>Payment Information</h2>
+
+        {% if payment_cards %}
+
+            <h3>Use a Saved Payment Card</h3>
+
+            <input type="radio" name="payment_option" value="saved">
+            Use a saved card
+
+            <br><br>
+
+            <label>Select Card:</label>
+
+            <select name="card_id">
+                {% for card in payment_cards %}
+                    <option value="{{ card['CardID'] }}">
+                        {{ card['CardType'] }} ending in {{ card['LastFour'] }}
+                        (Expires {{ card['ExpirationDate'] }})
+                    </option>
+                {% endfor %}
+            </select>
+
+            <br><br>
+
+        {% endif %}
+
+        <h3>Enter a New Demo Card</h3>
+
+        <input type="radio" name="payment_option" value="new" checked>
+        Use a new card
+
         <br><br>
+
+        <label>Card Type:</label>
+        <select name="card_type">
+            <option value="Visa">Visa</option>
+            <option value="Mastercard">Mastercard</option>
+            <option value="American Express">American Express</option>
+            <option value="Discover">Discover</option>
+        </select>
+
+        <br><br>
+
+        <label>Cardholder Name:</label>
+        <input type="text" name="cardholder_name">
+
+        <br><br>
+
+        <label>Last Four Digits of Card:</label>
+        <input type="text" name="last_four" maxlength="4">
+
+        <br><br>
+
+        <label>Expiration Date:</label>
+        <input type="month" name="expiration_date">
+
+        <br><br>
+
+        <p>
+            This is a demonstration payment form.
+            No real credit card payment will be processed.
+        </p>
 
         <button type="submit">Submit Ride Request</button>
 
