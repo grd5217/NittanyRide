@@ -1360,6 +1360,96 @@ def view_category(category_id):
         offerings=offerings
     )
 
+# Accept a pending ride request
+@app.route('/driver/rides/accept/<int:request_id>', methods=['POST'])
+def accept_ride(request_id):
+
+    if 'userid' not in session:
+        return redirect(url_for('home'))
+
+    driver_id = session['userid']
+    conn = db.get_db_connection()
+
+    try:
+        # Verify that this ride belongs to the logged-in driver
+        ride = conn.execute("""
+            SELECT rr.RequestID, rr.RequestStatus
+            FROM RideRequest rr
+            JOIN RideOffering ro
+                ON rr.OfferingID = ro.OfferingID
+            JOIN Vehicle v
+                ON ro.VehicleID = v.VehicleID
+            WHERE rr.RequestID = ?
+              AND v.DriverID = ?
+        """, [request_id, driver_id]).fetchone()
+
+        if ride is None:
+            return "Ride not found or unauthorized.", 404
+
+        if ride['RequestStatus'] != 'pending':
+            return "This ride is no longer pending.", 400
+
+        # Accept the ride and mark it as in progress
+        conn.execute("""
+            UPDATE RideRequest
+            SET RequestStatus = 'in_progress'
+            WHERE RequestID = ?
+              AND RequestStatus = 'pending'
+        """, [request_id])
+
+        conn.commit()
+
+    finally:
+        conn.close()
+
+    return redirect(url_for('driver_rides'))
+
+
+# Reject a pending ride request
+@app.route('/driver/rides/reject/<int:request_id>', methods=['POST'])
+def reject_ride(request_id):
+
+    if 'userid' not in session:
+        return redirect(url_for('home'))
+
+    driver_id = session['userid']
+    conn = db.get_db_connection()
+
+    try:
+        # Verify that this ride belongs to the logged-in driver
+        ride = conn.execute("""
+            SELECT rr.RequestID, rr.RequestStatus
+            FROM RideRequest rr
+            JOIN RideOffering ro
+                ON rr.OfferingID = ro.OfferingID
+            JOIN Vehicle v
+                ON ro.VehicleID = v.VehicleID
+            WHERE rr.RequestID = ?
+              AND v.DriverID = ?
+        """, [request_id, driver_id]).fetchone()
+
+        if ride is None:
+            return "Ride not found or unauthorized.", 404
+
+        if ride['RequestStatus'] != 'pending':
+            return "This ride is no longer pending.", 400
+
+        # Reject the ride
+        conn.execute("""
+            UPDATE RideRequest
+            SET RequestStatus = 'rejected'
+            WHERE RequestID = ?
+              AND RequestStatus = 'pending'
+        """, [request_id])
+
+        conn.commit()
+
+    finally:
+        conn.close()
+
+    return redirect(url_for('driver_rides'))
+
+
 # Complete a ride and credit the driver's balance
 @app.route('/driver/rides/complete/<int:request_id>',
            methods=['POST'])

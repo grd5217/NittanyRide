@@ -10,10 +10,6 @@
 
 <h1>My Driver Reviews</h1>
 
-<div class="back-link"></div>
-    <a href="{{ url_for('driver_dashboard') }}">Back to Dashboard</a>
-</div>
-
 <div class="rating-summary">
     <h2>Average Rating</h2>
 
@@ -44,5 +40,11 @@
     <p>You have not received any reviews yet.</p>
 {% endif %}
 
+    <p>
+    <a href="{{ url_for('driver_dashboard') }}">
+        Back to Dashboard
+    </a>
+    </p>
+    
 </body>
 </html>

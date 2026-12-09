@@ -3,9 +3,11 @@
 <html>
 <head>
     <title>Search for Rides</title>
+        <link rel="stylesheet"
+        href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
-
+    <body class="dashboard-page">
     <h1>Search for Rides</h1>
     
     <form action="/ride-search" method="GET">
