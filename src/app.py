@@ -244,7 +244,7 @@ def signup_review():
 
     #check if user is staff
     staff = cur.execute('''
-        select UserID from SupportStaff where UserID = ?
+        select UserID, StaffRole from SupportStaff where UserID = ?
     ''', [userid]).fetchone()
 
     if not staff:
@@ -284,6 +284,16 @@ def signup_review():
 
                 role = applicant_role['Role']
 
+                if role == 'Unknown':
+                    conn.close()
+                    return redirect(url_for('signup_review'))
+
+                #only administrators can approve staff applications
+                if (role == 'Staff' and action == 'approve' and staff['StaffRole'] != 'Administrator'):
+                    conn.close()
+                    return redirect(url_for('signup_review'))
+
+                #approve application
                 if action == 'approve':
                     cur.execute('''
                         update User set AccountStatus = 'active' where UserID = ?
@@ -295,7 +305,7 @@ def signup_review():
                             approvalDate = ?
                             where UserID = ?
                         ''', [date.today(), applicant])
-                else: 
+                else:   #reject application
                     cur.execute('''
                         update User
                         set AccountStatus = 'suspended'
