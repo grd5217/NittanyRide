@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Signup Review</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+  <div class="signup-container">
+    <h1 class="he">Pending Signups</h1>
+
+    {% if pending_signups %}
+      {% for user in pending_signups %}
+        <div class="signup-card">
+          <h2>{{user['FullName'] }}</h2>
+          <p><strong>Email:</strong> {{user['UserID']}}</p>
+          <p><strong>Phone:</strong> {{user['PhoneNum']}}</p>
+          <p><strong>Address:</strong> {{user['Street']}}, {{user['ZipCode']}}</p>
+          <p><strong>Role:</strong> {{user['Role']}}</p>
+          <p><strong>RegistrationDate:</strong> {{user['RegistrationDate']}}</p>
+
+
+          {% if user['Role'] == 'Driver' %}
+            <p><strong>Driver License:</strong> {{user['DLN']}}</p>
+          {% endif %}
+
+          {% if user['Role'] == 'Staff' %}
+            <p><strong>Employee ID:</strong> {{user['EmployeeID']}}</p>
+            <p><strong>Staff Role:</strong> {{user['StaffRole']}}</p>
+          {% endif %}
+
+          <form action="/signup-review" method="POST">
+            <input type='hidden' name="userID" value="{{ user['UserID']}}">
+            <button type="submit" name="action" value="approve" class="button">
+              Approve
+            </button>
+            <button type="submit" name="action" value="reject" class="button">
+              Reject
+            </button>
+          </form>
+        </div>
+
+        <hr>
+
+        {% endfor %}
+      {% else %}
+        <p>There are currently no pending signups.</p>
+      {% endif %}
+
+      <button type="button" onclick="window.history.back()">Back</button>
+  </div>
+  
+</body>
+</html>

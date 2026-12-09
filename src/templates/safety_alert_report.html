@@ -15,12 +15,10 @@
 
       {% if error %}
       <p class="login-error">{{error}}</p>
-      {% endif %}
-
-      {% if message %}
+      {% endif %} {% if message %}
       <p>{{message}}</p>
       {% endif %}
-      
+
       <form method="POST">
         <label for="requestID">Select Ride:</label>
         <select name="requestID" id="requestID" required>
@@ -28,8 +26,8 @@
 
           {% for ride in rides %}
           <option value="{{ ride.RequestID }}">
-            Ride #{{ ride.RequestID }} -
-            {{ ride.PickupLocation }} to {{ ride.DropoffLocation }}
+            Ride #{{ ride.RequestID }} - {{ ride.PickupLocation }} to {{
+            ride.DropoffLocation }}
           </option>
           {% endfor %}
         </select>
@@ -43,7 +41,6 @@
           <option value="suspicious_activity">Suspicious Activity</option>
           <option value="other">Other</option>
         </select>
-
 
         <label for="severity_level">Severity Level:</label>
         <select name="severity_level" id="severity_level" required>
@@ -60,10 +57,11 @@
           id="description"
           placeholder="Describe the issue..."
           rows="5"
-          required></textarea>
+          required
+        ></textarea>
 
-          <button type="submit">Submit Safety Alert</button>
-          <button type="button" onclick="window.history.back()">Back</button>
+        <button type="submit">Submit Safety Alert</button>
+        <button type="button" onclick="window.history.back()">Back</button>
       </form>
     </div>
   </body>

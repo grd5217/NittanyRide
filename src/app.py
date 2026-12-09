@@ -217,7 +217,7 @@ def signup_screen():
                 cur.execute('''
                     insert into Driver (UserID, DLN, DriverStatus, ApprovalDate, AccountBalance)
                     values (?,?,?,?,?)
-                ''', [email, dln, 'inactive', None, 0.0])
+                ''', [email, dln, 'inactive', '', 0.0])
             elif role == 'Staff':
                 cur.execute('''
                     insert into SupportStaff (UserID, EmployeeID, StaffRole)
@@ -230,6 +230,123 @@ def signup_screen():
             return redirect(url_for('home'))
     
     return render_template('signup.html', error=error)
+
+# staff signup review dash
+@app.route('/signup-review', methods= ['POST', 'GET'])
+def signup_review():
+    if 'userid' not in session:
+        return redirect(url_for('home'))
+
+    userid = session['userid']
+
+    conn = db.get_db_connection()
+    cur = conn.cursor()
+
+    #check if user is staff
+    staff = cur.execute('''
+        select UserID from SupportStaff where UserID = ?
+    ''', [userid]).fetchone()
+
+    if not staff:
+        conn.close()
+        return redirect(url_for('home'))
+
+    #handle approval or rejection
+    if request.method == 'POST':
+        applicant = request.form.get('userID')
+        action = request.form.get('action')
+
+        if action in ['approve', 'reject']:
+            #check that applicant is still pending
+            pending = cur.execute('''
+                select UserID from User where UserID = ? and AccountStatus = 'deactivated'
+            ''', [applicant]).fetchone()
+            if pending:
+                #determine role
+                applicant_role = cur.execute('''
+                    select 
+                        case
+                            when exists (
+                                select 1 from Driver where UserID = ?
+                            ) then 'Driver'
+
+                            when exists (
+                                select 1 from Rider where UserID = ?
+                            ) then 'Rider'
+                            
+                            when exists (
+                                select 1 from SupportStaff where UserID = ?
+                            ) then 'Staff'
+
+                            else 'Unknown'
+                        end as Role
+                ''', [applicant, applicant, applicant]).fetchone()
+
+                role = applicant_role['Role']
+
+                if action == 'approve':
+                    cur.execute('''
+                        update User set AccountStatus = 'active' where UserID = ?
+                    ''', [applicant])
+
+                    if role == 'Driver':
+                        cur.execute('''
+                            update Driver set DriverStatus = 'active', 
+                            approvalDate = ?
+                            where UserID = ?
+                        ''', [date.today(), applicant])
+                else: 
+                    cur.execute('''
+                        update User
+                        set AccountStatus = 'suspended'
+                        where UserID = ?
+                    ''', [applicant])
+
+                    if role == 'Driver':
+                        cur.execute('''
+                            update Driver 
+                            set DriverStatus = 'suspended'
+                            where UserID = ?
+                        ''', [applicant])
+        conn.commit()
+        conn.close()
+        return redirect(url_for('signup_review'))
+
+    #retrieve pending signups
+    pending_signups = cur.execute('''
+        select 
+            User.UserID, User.FullName, User.PhoneNum, User.Street, User.ZipCode, User.RegistrationDate,
+
+            case
+                when Driver.UserID is not null then 'Driver'
+                when Rider.UserID is not null then 'Rider'
+                when SupportStaff.UserID is not null then 'Staff'
+                else 'Unknown'
+            end as Role, 
+
+            Driver.DLN, 
+            SupportStaff.EmployeeID, 
+            SupportStaff.StaffRole
+
+        from User
+
+        left join Rider
+            on User.UserID = Rider.UserID
+        left join Driver 
+            on User.UserID = Driver.UserID
+        left join SupportStaff
+            on User.UserID = SupportStaff.UserID
+        
+        where User.AccountStatus = 'deactivated'
+
+        order by User.RegistrationDate asc
+    ''').fetchall()
+
+    
+    conn.close()
+    return render_template('signup_review.html', pending_signups=pending_signups)
+
+                
 
 
 # Rider dashboard

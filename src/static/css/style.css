@@ -181,3 +181,21 @@ body.dashboard-page a {
 .role-option label {
     margin: 0;
 }
+
+.signup-card h2{
+    color: #17365d
+}
+
+.signup-card p {
+    margin: 8px 0;
+}
+
+.signup-card form {
+    display: flex;
+    gap: 10px;
+    margin-top: 15px;
+}
+
+.signup-card button {
+    cursor: pointer;
+}
