@@ -748,6 +748,7 @@ def update_profile():
     )
 
 # Ride Request
+
 @app.route('/ride-request/<int:offering_id>', methods=['GET', 'POST'])
 def ride_request(offering_id):
 
@@ -755,90 +756,151 @@ def ride_request(offering_id):
         return redirect(url_for('home'))
 
     userid = session['userid']
-
     conn = db.get_db_connection()
-    cur = conn.cursor()
 
     message = None
     error = None
+    ride = None
 
-    # Get ride and driver information
-    ride = cur.execute('''
-        SELECT
-            ro.OfferingID,
-            ro.FareRate,
-            ro.CategoryID,
-            ro.OfferingDetails,
-            ro.AvailabilityStatus,
-            v.Make,
-            v.Model,
-            v.VehicleCapacity,
-            d.UserID AS DriverID,
+    try:
+        cur = conn.cursor()
 
-            v.VehicleCapacity - COALESCE((
-                SELECT SUM(rr.SeatCount)
-                FROM RideRequest rr
-                WHERE rr.OfferingID = ro.OfferingID
-                AND rr.RequestStatus IN ('pending', 'accepted', 'in_progress')
-            ), 0) AS AvailableSeats
+        # Get ride and driver information
+        ride = cur.execute('''
+            SELECT
+                ro.OfferingID,
+                ro.FareRate,
+                ro.CategoryID,
+                ro.OfferingDetails,
+                ro.AvailabilityStatus,
+                v.Make,
+                v.Model,
+                v.VehicleCapacity,
+                d.UserID AS DriverID,
 
-        FROM RideOffering ro
-        JOIN Vehicle v
-            ON ro.VehicleID = v.VehicleID
-        JOIN Driver d
-            ON v.DriverID = d.UserID
-        WHERE ro.OfferingID = ?
-    ''', [offering_id]).fetchone()
+                v.VehicleCapacity - COALESCE((
+                    SELECT SUM(rr.SeatCount)
+                    FROM RideRequest rr
+                    WHERE rr.OfferingID = ro.OfferingID
+                    AND rr.RequestStatus IN (
+                        'pending', 'accepted', 'in_progress'
+                    )
+                ), 0) AS AvailableSeats
 
-    if ride is None:
+            FROM RideOffering ro
+            JOIN Vehicle v
+                ON ro.VehicleID = v.VehicleID
+            JOIN Driver d
+                ON v.DriverID = d.UserID
+            WHERE ro.OfferingID = ?
+        ''', [offering_id]).fetchone()
+
+        if ride is None:
+            return "Ride not found.", 404
+
+        if request.method == 'POST':
+
+            try:
+                seats = int(request.form.get('seats', '0'))
+            except (ValueError, TypeError):
+                seats = 0
+
+            pickup = request.form.get('pickup', '').strip()
+            dropoff = request.form.get('dropoff', '').strip()
+            pickup_zip = request.form.get('pickup_zip', '').strip()
+            dropoff_zip = request.form.get('dropoff_zip', '').strip()
+
+            # Validate form fields
+            if seats <= 0:
+                error = "Please select at least one seat."
+
+            elif not pickup or not dropoff:
+                error = "Please enter both pickup and dropoff locations."
+
+            elif ride['AvailabilityStatus'] != 'available':
+                error = "This ride is not available."
+
+            elif seats > ride['AvailableSeats']:
+                error = "Not enough seats available."
+
+            else:
+                # Check that the logged-in user is a registered rider
+                rider = cur.execute('''
+                    SELECT UserID
+                    FROM Rider
+                    WHERE UserID = ?
+                ''', [userid]).fetchone()
+
+                if not rider:
+                    error = "Your account is not registered as a rider."
+
+                # Check pickup ZIP code
+                elif not cur.execute('''
+                    SELECT ZipCode
+                    FROM ZipCode
+                    WHERE ZipCode = ?
+                ''', [pickup_zip]).fetchone():
+                    error = "Pickup ZIP code is not in our service area."
+
+                # Check dropoff ZIP code
+                elif not cur.execute('''
+                    SELECT ZipCode
+                    FROM ZipCode
+                    WHERE ZipCode = ?
+                ''', [dropoff_zip]).fetchone():
+                    error = "Dropoff ZIP code is not in our service area."
+
+                else:
+                    total_fare = seats * ride['FareRate']
+
+                    cur.execute('''
+                        INSERT INTO RideRequest
+                        (
+                            RiderID,
+                            OfferingID,
+                            RequestDateTime,
+                            PickupLocation,
+                            DropoffLocation,
+                            PickupZipCode,
+                            DropoffZipCode,
+                            FareAmount,
+                            RequestStatus,
+                            SeatCount
+                        )
+                        VALUES (
+                            ?, ?, datetime('now'), ?, ?, ?, ?, ?,
+                            'pending', ?
+                        )
+                    ''', [
+                        userid,
+                        offering_id,
+                        pickup,
+                        dropoff,
+                        pickup_zip,
+                        dropoff_zip,
+                        total_fare,
+                        seats
+                    ])
+
+                    remaining_seats = ride['AvailableSeats'] - seats
+
+                    if remaining_seats == 0:
+                        cur.execute('''
+                            UPDATE RideOffering
+                            SET AvailabilityStatus = 'fully_booked'
+                            WHERE OfferingID = ?
+                        ''', [offering_id])
+
+                    conn.commit()
+                    message = "Ride request submitted successfully."
+
+    except Exception as e:
+        conn.rollback()
+        print("Ride request error:", e)
+        error = "Something went wrong submitting your ride request. Please check your information and try again."
+
+    finally:
         conn.close()
-        return "Ride not found."
-
-    if request.method == 'POST':
-
-        seats = int(request.form['seats'])
-        pickup = request.form['pickup']
-        dropoff = request.form['dropoff']
-        pickup_zip = request.form['pickup_zip']
-        dropoff_zip = request.form['dropoff_zip']
-
-        if seats <= 0:
-            error = "Please select at least one seat."
-
-        elif ride['AvailabilityStatus'] != 'available':
-            error = "This ride is not available."
-
-        elif seats > ride['AvailableSeats']:
-            error = "Not enough seats available."
-
-        else:
-            total_fare = seats * ride['FareRate']
-
-            # Add the ride request
-            cur.execute('''
-                INSERT INTO RideRequest
-                (RiderID, OfferingID, RequestDateTime,
-                 PickupLocation, DropoffLocation,
-                 PickupZipCode, DropoffZipCode,
-                 FareAmount, RequestStatus, SeatCount)
-                VALUES (?, ?, datetime('now'), ?, ?, ?, ?, ?, 'pending', ?)
-            ''', [userid, offering_id, pickup, dropoff,
-                  pickup_zip, dropoff_zip, total_fare, seats])
-
-            # Update offering status if all seats are booked
-            remaining_seats = ride['AvailableSeats'] - seats
-
-            if remaining_seats == 0:
-                cur.execute('''
-                UPDATE RideOffering
-                SET AvailabilityStatus = 'fully_booked'
-                WHERE OfferingID = ?
-                ''', [offering_id])
-
-            conn.commit()
-            message = "Ride request submitted successfully."
-
-    conn.close()
 
     return render_template(
         'ride_request.html',
@@ -846,6 +908,7 @@ def ride_request(offering_id):
         message=message,
         error=error
     )
+
 
 # Ride Offering
 # Return the driver if their account and driver status are active

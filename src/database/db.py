@@ -9,10 +9,11 @@ DATABASE_PATH = os.path.join(
 )
 
 def get_db_connection():
-  connection = sqlite3.connect(DATABASE_PATH)
+  connection = sqlite3.connect(DATABASE_PATH, timeout=15)
 
   connection.row_factory = sqlite3.Row
 
-  connection.execute("PRAGMA foreign_keys = ON");
+  connection.execute("PRAGMA foreign_keys = ON")
+  connection.execute("PRAGMA busy_timeout = 15000")
 
   return connection
