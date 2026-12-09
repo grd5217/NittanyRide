@@ -234,16 +234,154 @@ def support_dashboard():
     return render_template('support_dashboard.html')
 
 
+
 # safety alert staff dashboard
 @app.route('/safety-alert-staff')
 def safety_alert_staff():
-    return render_template('safety_alert_staff.html')
+    #check if user is logged in
+    if 'userid' not in session:
+        return redirect(url_for('home'))
 
+    userid = session['userid']
+
+    conn = db.get_db_connection()
+    cur = conn.cursor()
+
+    #check if user is staff
+    staff = cur.execute('''
+        select UserID 
+        from SupportStaff
+        where UserID = ?
+    ''', [userid]).fetchone()
+
+    if not staff:
+        conn.close()
+        return redirect(url_for('home'))
+
+    alerts = cur.execute("""
+        select * 
+        from SafetyAlert
+        order by 
+            case 
+                when AlertStatus = 'open' then 1
+                when AlertStatus = 'investigating' then 2
+                when AlertStatus = 'closed' then 3
+                else 4
+            end,
+            AlertDateTime desc
+    """).fetchall()
+
+    conn.close()
+    return render_template('safety_alert_staff.html', alerts=alerts)
+
+
+#review safety alert
+@app.route('/review-safety-alert/<int:alert_id>', methods=["POST"])
+def review_safety_alert(alert_id):
+    #check if user is logged in
+    if 'userid' not in session:
+        return redirect(url_for('home'))
+
+    userid = session['userid']
+
+    conn = db.get_db_connection()
+    cur = conn.cursor()
+
+    #check if user is staff
+    staff = cur.execute('''
+        select UserID 
+        from SupportStaff
+        where UserID = ?
+    ''', [userid]).fetchone()
+
+    if not staff:
+        conn.close()
+        return redirect(url_for('home'))
+
+    #retrieve review info
+    status = request.form.get('status', "").strip()
+    response = request.form.get('response', '').strip()
+
+    if status not in ['investigating', 'open', 'resolved'] or not response:
+        conn.close()
+        return redirect(url_for('safety_alert_staff'))
+
+    #update safety alert
+    cur.execute("""
+        update SafetyAlert
+        set AlertStatus = ?, 
+            ReviewedBy = ?, 
+            ResponseDescription = ?,
+            ResponseDateTime = datetime('now')
+        where AlertID = ?
+    """, [status, userid, response, alert_id])
+
+    conn.commit()
+    conn.close()
+
+    return redirect(url_for('safety_alert_staff'))
 
 # safety alert report screen
-@app.route('/safety-alert-report')
+@app.route('/safety-alert-report', methods=['GET', 'POST'])
 def safety_alert_report():
-    return render_template('safety_alert_report.html')
+    #check if user is logged in
+    if 'userid' not in session:
+        return redirect(url_for('home'))
+
+    userid = session['userid']
+
+    conn = db.get_db_connection()
+    cur = conn.cursor()
+
+    error = None
+    message = None
+
+    #retrieve only rides belonging to current user
+    rides = cur.execute("""
+        select RequestID, PickupLocation, DropoffLocation
+        from RideRequest
+        where RiderID = ?
+        order by RequestDateTime desc
+    """, [userid]).fetchall()
+
+    if request.method == 'POST':
+        request_id = request.form.get('requestID', type=int)
+        alert_type = request.form.get('alertType', "").strip()
+        description = request.form.get('description', '').strip()
+        severity_level = request.form.get('severity_level', '').strip()
+
+        if not request_id or not alert_type or not description or not severity_level:
+            error = "Please complete all fields."
+
+        else:
+            #verify that selected ride belongs to this user
+            ride = cur.execute("""
+                select RequestID
+                from RideRequest
+                where RequestID = ?
+                and RiderID = ?
+            """, [request_id, userid]).fetchone()
+
+            if not ride:
+                error = 'Invalid ride selection'
+            else:
+                #insert safety alert
+                cur.execute("""
+                    insert into SafetyAlert (RequestID, ReportedByUserID, AlertType, AlertDescription, AlertDateTime, SeverityLevel, AlertStatus)
+                    values (?, ?, ?, ?, datetime('now'), ?, ?)
+                """, [request_id, userid, alert_type, description, severity_level, 'open'])
+
+                conn.commit()
+                message = 'Safety Alert submitted successfully.'
+
+    conn.close()
+    return render_template(
+        'safety_alert_report.html',
+        rides=rides, 
+        error=error, 
+        message=message)
+
+
 
 
 
