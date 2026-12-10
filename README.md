@@ -17,7 +17,7 @@ py -m venv .venv
 
 .venv\Scripts\activate.ps1
 
-python -m pip install flask
+py -m pip install -r requirements.txt
 
 py app.py
 
@@ -31,7 +31,7 @@ python -m venv .venv
 
 .venv\Scripts\activate.ps1
 
-pip install flask
+python -m pip install -r requirements.txt
 
 python app.py
 
