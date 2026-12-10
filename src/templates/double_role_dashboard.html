@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <title>Select Dashboard></title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
+  </head>
+
+
+  <body>
+    <div class="login-container">
+      <h1>NittanyRide</h1>
+      <p>Welcome!  Which dashboard would you like to access?</p>
+
+      <form action="{{ url_for('rider_dashboard') }}" method='GET'>
+        <button type="submit">Rider Dashboard</button>
+      </form>
+
+      <form action="{{ url_for('driver_dashboard') }}" method='GET'>
+        <button type="submit">Driver Dashboard</button>
+      </form>
+
+      <form action="{{ url_for('logout') }}" method='GET'>
+        <button type="submit">Log Out</button>
+      </form>
+    </div>
+  </body>
+</html>

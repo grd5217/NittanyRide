@@ -72,11 +72,18 @@ def home():
                 # Remember the logged-in user
                 session['userid'] = email
 
-                if is_user_in_table(email, 'Driver', conn):
+                is_driver = is_user_in_table(email, 'Driver', conn)
+                is_rider = is_user_in_table(email, 'Rider', conn)
+
+                if is_driver and is_rider:
+                    conn.close()
+                    return redirect(url_for('choose_dashboard'))
+
+                if is_driver:
                     conn.close()
                     return redirect(url_for('driver_dashboard'))
 
-                if is_user_in_table(email, 'Rider', conn):
+                if is_rider:
                     conn.close()
                     return redirect(url_for('rider_dashboard'))
 
@@ -93,6 +100,26 @@ def home():
         conn.close()
 
     return render_template('login.html', error=error)
+
+#choose dashboard screen for users who are driver and rider
+@app.route('/choose-dashboard')
+def choose_dashboard():
+    if 'userid' not in session:
+        return redirect(url_for('home'))
+
+    userid = session['userid']
+
+    conn = db.get_db_connection()
+
+    is_driver = is_user_in_table(userid, 'Driver', conn)
+    is_rider = is_user_in_table(userid, 'Rider', conn)
+
+    conn.close()
+
+    if not (is_driver and is_rider):
+        return redirect(url_for('home'))
+
+    return render_template('double_role_dashboard.html')
 
 #signup screen
 @app.route('/signup', methods= ['GET', 'POST'])

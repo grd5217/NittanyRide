@@ -1,2 +1,2 @@
-Things to install:
 Flask
+pandas
