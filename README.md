@@ -1,3 +1,64 @@
+# NittanyRide
+
+# Project Description
+
+NittanyRide is a Flask-based ridesharing application backed by SQLite.
+
+## Directory Structure
+
+### NittanyRide
+
+Contains entire project.
+
+#### CSV Files
+
+Contains data to populate the database.
+
+#### Database
+
+Contains files for populating the database.  populate_database.py points to it.  Used for midway submission.
+
+#### ER_Diagram
+
+Contains ER diagram image.
+
+#### Past_Database_Files
+
+History of database files.
+
+#### scripts
+
+Contains files for inspecting and populating the database.
+
+#### src
+
+Contains the current NittanyRide program.
+
+#### src/database
+
+Contains database files, namely db.py, hashAllPasswords.py, NewNittanyRide.db, and NittanyRide.db.
+
+#### src/static
+
+Contains css folder, which has the styles for the web page.
+
+#### src/templates
+
+Contains many HTML files, one for each page on the site.
+
+#### src/app.py
+
+Main application file.  Runs the entire app.
+
+#### src/hash_passwords.py
+
+Old file to hash all passwords in the database.  Only used once when data was initially generated and put in the database.  Better version is src/database/hashAllPasswords.py, as it only hashes passwords containing the keyword "HASH", which all generated users have.  
+
+#### src/requirements.txt
+
+File containing external packages for pip to install.
+
+
 # Prerequisites
 
 Before running the application, make sure you have installed:
