@@ -59,6 +59,58 @@ Old file to hash all passwords in the database.  Only used once when data was in
 File containing external packages for pip to install.
 
 
+## Implemented Features and Functionalities
+
+### User Accounts and Authentication
+- User registration for Riders, Drivers, and Staff
+- User login and logout
+- Password hashing and verification
+- Input validation during registration, including email, phone number, and zip code
+- Account status management (deactivated, active, and suspended)
+- New accounts are initially deactivated and require staff approval
+- Role-based access to application features
+- User profile viewing and updating
+
+### Rider Features
+- Rider dashboard
+- Search for available ride offerings
+- Browse ride categories and subcategories
+- View available rides and their details
+- Submit ride requests by selecting a ride offering
+- Provide pickup and drop off locations
+- View submitted ride requests and their statuses
+- Submit reviews for completed rides
+- View submitted reviews
+- Report safety alerts associated with their rides
+
+### Driver Features
+- Driver dashboard
+- Create new ride offerings
+- Select registered vehicles and ride categories for offerings
+- Set fare rates and offering details
+- View existing ride offerings
+- Edit and remove ride offerings
+- View incoming ride requests
+- Accept or reject pending ride requests
+- Mark rides as completed
+- Automatically update ride request statuses
+- Receive fare amounts in the driver's account balance when rides are completed
+- View Rider reviews and average ratings
+
+### Staff Features
+- Support Staff Dashboard
+- View pending account registration requests
+- Approve or reject new account applications
+- Staff account approvals are restricted to Administrators
+- View submitted Safety Alerts
+- Review and update Safety Alert statuses
+
+### Database Functionalities
+- SQLite database integration
+- Relational database structure with primary and foreign keys
+- Persistent storage
+- CSV-based database population
+- Database inspection script for viewing tables
 
 
 ## Prerequisites
