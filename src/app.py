@@ -1527,7 +1527,7 @@ def reject_ride(request_id):
         # Reject the ride
         conn.execute("""
             UPDATE RideRequest
-            SET RequestStatus = 'rejected'
+            SET RequestStatus = 'canceled'
             WHERE RequestID = ?
               AND RequestStatus = 'pending'
         """, [request_id])
