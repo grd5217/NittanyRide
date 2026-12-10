@@ -59,7 +59,9 @@ Old file to hash all passwords in the database.  Only used once when data was in
 File containing external packages for pip to install.
 
 
-# Prerequisites
+
+
+## Prerequisites
 
 Before running the application, make sure you have installed:
 
@@ -67,11 +69,11 @@ Before running the application, make sure you have installed:
 - Visual Studio Code
 - MySQL / SQLite
 
-# Important Notes
+## Important Notes
 Always activate your .venv environment before working on NittanyRide.
 .venv should not be committed to the repository.  It is safe to delete, and easy to reinstall everything. 
 
-# Quick setup for Windows (paste into terminal and run):
+## Quick setup for Windows (paste into terminal and run):
 cd src
 
 py -m venv .venv
@@ -97,14 +99,14 @@ python -m pip install -r requirements.txt
 python app.py
 
 
-# Step by step breakdown:
-## 1. Navigate to the Project Directory
+## Step by step breakdown:
+### 1. Navigate to the Project Directory
 
 Open a terminal and navigate to the src folder:
 
 cd src
 
-## 2. Create a Virtual Environment
+### 2. Create a Virtual Environment
 
 Create a virtual environment to keep project dependencies separate:
 
@@ -114,7 +116,7 @@ or
 
 py -m venv .venv
 
-## 3. Activate the Virtual Environment
+### 3. Activate the Virtual Environment
 
 Windows (Command Prompt):
 
@@ -126,7 +128,7 @@ source .venv/bin/activate
 
 Once activated, you should see (.venv) at the beginning of your terminal prompt.
 
-## 4. Install Dependencies
+### 4. Install Dependencies
 
 Make sure your virtual environment is activated.
 
@@ -138,7 +140,7 @@ or
 
 python -m pip install flask
 
-## 5. Run the Flask Application
+### 5. Run the Flask Application
 
 In the terminal, ensure that you are still in the venv.  Run:
 
@@ -156,13 +158,13 @@ Open your browser and navigate to:
 
 http://127.0.0.1:5000
 
-## 6. Stop the Application
+### 6. Stop the Application
 
 To stop the Flask development server, press:
 
 CTRL + C
 
-## 7. Deactivate the Virtual Environment
+### 7. Deactivate the Virtual Environment
 
 When finished working on the project, run:
 
