@@ -213,7 +213,7 @@ CREATE TABLE IF NOT EXISTS "RideRequest" (
 	"ActualPickupTime"	TEXT,
 	"CompletionTime"	TEXT,
 	"FareAmount"	REAL NOT NULL CHECK("FareAmount" > 0),
-	"RequestStatus"	TEXT NOT NULL CHECK("RequestStatus" IN ('pending', 'accepted', 'in_progress', 'completed', 'canceled')),
+	"RequestStatus"	TEXT NOT NULL CHECK("RequestStatus" IN ('pending', 'accepted', 'in_progress', 'completed', 'canceled', 'rejected')),
 	"SeatCount"	INTEGER NOT NULL CHECK("SeatCount">0),
 	PRIMARY KEY("RequestID"),
 	FOREIGN KEY("DropoffZipCode") REFERENCES "ZipCode"("ZipCode"),
